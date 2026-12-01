@@ -68,11 +68,18 @@ function parseOutcome(result: unknown): UploadOutcome {
   };
 }
 
+/** Whether `url` is the source the platform stored for this widget, `widgets/<widget id>.tsx`. */
+function isUploadedSource(url: string, widgetID: string): boolean {
+  return url.endsWith(`/widgets/${widgetID}.tsx`);
+}
+
 /**
  * @description Uploads a widget's `.tsx` source. The platform stores it at
  * `widgets/<widget id>.tsx`, points the widget's `display.url` at it, and
- * bundles it. A bundle failure still saves the source, and the widget keeps
- * rendering its previous build; the outcome says which happened.
+ * bundles it. A bundle failure still saves the source and still points the
+ * URL at it: a widget that already ran an uploaded source keeps rendering its
+ * previous build, but one that pointed at another URL is left with no build.
+ * The outcome says whether the bundle succeeded.
  */
 async function uploadWidgetSource(context: TransportContext, params: { dashboardID: string; widgetID: string; source: string }): Promise<UploadResponse> {
   assertResourceID("dashboard ID", params.dashboardID);
@@ -175,5 +182,5 @@ async function listDashboardWidgets(context: TransportContext, dashboardID: stri
     }));
 }
 
-export { listDashboardWidgets, MAX_SOURCE_BYTES, readWidgetSource, uploadWidgetSource };
+export { isUploadedSource, listDashboardWidgets, MAX_SOURCE_BYTES, readWidgetSource, uploadWidgetSource };
 export type { DashboardWidget, TransportContext, UploadOutcome, UploadResponse };

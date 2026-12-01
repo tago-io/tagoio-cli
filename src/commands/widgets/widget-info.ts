@@ -1,6 +1,7 @@
 import { Resources, type WidgetInfo } from "@tago-io/sdk";
 
 import { getApiURL, getEnvironmentConfig } from "../../lib/config-file.js";
+import { isUploadedSource } from "../../lib/custom-widget-transport.js";
 import { errorHandler, errorHandlerJSON, infoMSG, writeStatus } from "../../lib/messages.js";
 import { stripTokenFields } from "../../lib/strip-token-fields.js";
 import { fetchCustomWidget, resolveDashboardID, resolveWidgetID } from "./widget-lookup.js";
@@ -37,8 +38,7 @@ function describeCode(display: CustomWidgetDisplay, widgetID: string): string {
   if (!display.url) {
     return "no source uploaded";
   }
-  const own = display.url.endsWith(`/widgets/${widgetID}.tsx`);
-  const source = own ? "source uploaded" : `points at ${display.url}`;
+  const source = isUploadedSource(display.url, widgetID) ? "source uploaded" : `points at ${display.url}`;
   return `${source}; ${display.artifact_url ? "bundled" : "never bundled successfully"}`;
 }
 

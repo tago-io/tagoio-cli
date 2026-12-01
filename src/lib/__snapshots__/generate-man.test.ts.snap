@@ -2101,9 +2101,12 @@ return result as json
     CSS imports are dropped: the platform injects Tailwind when a manifest
     lists tailwindcss.
 
-    The platform bundles the upload. If its bundle fails, the source is saved
-    but the widget keeps running its previous build, so the deploy fails. On
-    the per\\-minute upload limit it waits once and tries again.
+    The platform bundles the upload and points the widget at it. If its bundle
+    fails, the deploy fails: a widget that already ran an uploaded source keeps
+    its previous build, one that pointed at another URL, such as a page hosted
+    elsewhere, is pointed back at that URL (also when the upload times out),
+    and the folder's other placements are not uploaded. On the per\\-minute
+    upload limit it waits once and tries again.
 
 Example:
     $ tagoio widget\\-deploy users\\-summary
