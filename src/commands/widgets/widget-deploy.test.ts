@@ -39,8 +39,8 @@ vi.mock("../../lib/scope-notice.js", () => ({
   printScopeBanner: vi.fn(),
 }));
 
-vi.mock("../../lib/custom-widget-transport.js", () => ({
-  MAX_SOURCE_BYTES: 1024 * 1024,
+vi.mock("../../lib/custom-widget-transport.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/custom-widget-transport.js")>()),
   uploadWidgetSource: uploadMock,
 }));
 
@@ -56,6 +56,9 @@ const LIST = [
 ];
 
 const SUCCESS = { kind: "outcome", outcome: { success: true, error: null, warnings: [], artifactURL: "https://files/x.html" } };
+const OTHER_URL = "https://example.com/widget/index.html";
+const UPLOADED_URL = `https://api.us-e1.tago.io/file/p/widgets/${LIST[2].widget_id}.tsx`;
+const ANALYSIS_ID = "6ad1084c174a0b000cb2aaaa";
 
 function context() {
   return {
@@ -122,14 +125,140 @@ describe("deployEntries", () => {
     expect(uploadMock).not.toHaveBeenCalled();
   });
 
-  test("a bundle failure fails that placement and says the previous build stays live", async () => {
-    uploadMock.mockResolvedValue({ kind: "outcome", outcome: { success: false, error: "PARSE_ERROR", warnings: [], artifactURL: null } });
-    const { deployEntries } = await import("./widget-deploy.js");
+  describe("a bundle failure fails that placement", () => {
+    const WIDGET_ID = LIST[2].widget_id;
+    const BUNDLE_FAILED = { kind: "outcome", outcome: { success: false, error: "PARSE_ERROR", warnings: [], artifactURL: null } };
 
-    const [result] = await deployEntries(context(), [LIST[2]]);
+    beforeEach(() => {
+      uploadMock.mockResolvedValue(BUNDLE_FAILED);
+    });
 
-    expect(result.status).toBe("bundle_failed");
-    expect(result.error).toMatch(/PARSE_ERROR.*keeps rendering its previous build/);
+    test("and a widget that already ran an uploaded source keeps its previous build", async () => {
+      resourcesInstance.dashboards.widgets.info.mockResolvedValue({
+        type: "iframe",
+        display: { url: `https://api.us-e1.tago.io/file/p/widgets/${WIDGET_ID}.tsx`, artifact_url: "https://files/x.html" },
+      });
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const [result] = await deployEntries(context(), [LIST[2]]);
+
+      expect(result.status).toBe("bundle_failed");
+      expect(result.error).toMatch(/PARSE_ERROR.*keeps rendering its previous build/);
+      expect(resourcesInstance.dashboards.widgets.edit).not.toHaveBeenCalled();
+    });
+
+    test("and a widget with no source before has no build to render", async () => {
+      resourcesInstance.dashboards.widgets.info.mockResolvedValue({ type: "iframe", display: {} });
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const [result] = await deployEntries(context(), [LIST[2]]);
+
+      expect(result.error).toMatch(/PARSE_ERROR.*has no successful build to render/);
+      expect(resourcesInstance.dashboards.widgets.edit).not.toHaveBeenCalled();
+    });
+
+    /**
+     * The upload points display.url at the unbundled source, which would leave this widget blank.
+     * The widget is read again, so a parameter changed while the upload ran is kept.
+     */
+    test("and a widget that pointed at another URL is put back on it, keeping edits made meanwhile", async () => {
+      resourcesInstance.dashboards.widgets.info
+        .mockResolvedValueOnce({ type: "iframe", display: { url: OTHER_URL, parameters: [{ key: "unit", value: "F" }] } })
+        .mockResolvedValueOnce({ type: "iframe", display: { url: UPLOADED_URL, parameters: [{ key: "unit", value: "C" }] }, analysis_run: ANALYSIS_ID });
+      resourcesInstance.dashboards.widgets.edit.mockResolvedValue("Successfully Updated");
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const [result] = await deployEntries(context(), [LIST[2]]);
+
+      expect(resourcesInstance.dashboards.widgets.edit).toHaveBeenCalledWith(D, WIDGET_ID, {
+        display: { url: OTHER_URL, parameters: [{ key: "unit", value: "C" }] },
+        analysis_run: ANALYSIS_ID,
+      });
+      expect(result).toMatchObject({ status: "bundle_failed" });
+      expect(result.error).toMatch(/PARSE_ERROR.*pointed back at its previous URL, https:\/\/example\.com\/widget\/index\.html/);
+    });
+
+    test("and says how to fix the widget when putting the URL back fails", async () => {
+      resourcesInstance.dashboards.widgets.info
+        .mockResolvedValueOnce({ type: "iframe", display: { url: OTHER_URL } })
+        .mockResolvedValueOnce({ type: "iframe", display: { url: UPLOADED_URL } });
+      resourcesInstance.dashboards.widgets.edit.mockRejectedValue(new Error("Authorization denied"));
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const [result] = await deployEntries(context(), [LIST[2]]);
+
+      expect(resourcesInstance.dashboards.widgets.edit).toHaveBeenCalledWith(D, WIDGET_ID, { display: { url: OTHER_URL }, analysis_run: null });
+      expect(result.error).toMatch(
+        /previous URL failed \(Authorization denied\).*set its URL back to https:\/\/example\.com\/widget\/index\.html in the Admin/,
+      );
+    });
+
+    test("and says how to fix the widget when reading it back fails", async () => {
+      resourcesInstance.dashboards.widgets.info
+        .mockResolvedValueOnce({ type: "iframe", display: { url: OTHER_URL } })
+        .mockRejectedValueOnce(new Error("Too many requests"));
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const [result] = await deployEntries(context(), [LIST[2]]);
+
+      expect(resourcesInstance.dashboards.widgets.edit).not.toHaveBeenCalled();
+      expect(result.error).toMatch(/reading the widget back failed \(Too many requests\).*set its URL back to https:\/\/example\.com\/widget\/index\.html/);
+    });
+
+    test("and a widget someone pointed elsewhere meanwhile is left as is", async () => {
+      resourcesInstance.dashboards.widgets.info
+        .mockResolvedValueOnce({ type: "iframe", display: { url: OTHER_URL } })
+        .mockResolvedValueOnce({ type: "iframe", display: { url: "https://example.com/v2/index.html" } });
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const [result] = await deployEntries(context(), [LIST[2]]);
+
+      expect(resourcesInstance.dashboards.widgets.edit).not.toHaveBeenCalled();
+      expect(result.error).toMatch(/no longer points at the uploaded source, so it was left as is/);
+    });
+
+    test("and the folder's other placements are not uploaded", async () => {
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const results = await deployEntries(context(), LIST.slice(0, 2));
+
+      expect(uploadMock).toHaveBeenCalledTimes(1);
+      expect(results.map((result) => result.status)).toEqual(["bundle_failed", "bundle_failed"]);
+      expect(results[1].error).toBe(`not uploaded: the same source failed to bundle on widget ${LIST[0].widget_id}`);
+    });
+  });
+
+  describe("an upload that times out", () => {
+    const WIDGET_ID = LIST[2].widget_id;
+
+    beforeEach(() => {
+      uploadMock.mockRejectedValue(new Error("The operation was aborted due to timeout"));
+    });
+
+    /** The abort ends only the request: the platform may already have pointed the widget at the source. */
+    test("puts a widget that pointed at another URL back on it", async () => {
+      resourcesInstance.dashboards.widgets.info
+        .mockResolvedValueOnce({ type: "iframe", display: { url: OTHER_URL } })
+        .mockResolvedValueOnce({ type: "iframe", display: { url: UPLOADED_URL } });
+      resourcesInstance.dashboards.widgets.edit.mockResolvedValue("Successfully Updated");
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const [result] = await deployEntries(context(), [LIST[2]]);
+
+      expect(resourcesInstance.dashboards.widgets.edit).toHaveBeenCalledWith(D, WIDGET_ID, { display: { url: OTHER_URL }, analysis_run: null });
+      expect(result).toMatchObject({ status: "rejected" });
+      expect(result.error).toMatch(/aborted due to timeout; the widget was pointed back at its previous URL/);
+    });
+
+    test("leaves a widget the platform did not rewire as it was", async () => {
+      resourcesInstance.dashboards.widgets.info.mockResolvedValue({ type: "iframe", display: { url: OTHER_URL } });
+      const { deployEntries } = await import("./widget-deploy.js");
+
+      const [result] = await deployEntries(context(), [LIST[2]]);
+
+      expect(resourcesInstance.dashboards.widgets.edit).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ status: "rejected", error: "The operation was aborted due to timeout" });
+    });
   });
 
   test("the upload limit is waited out once", async () => {
