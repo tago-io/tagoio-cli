@@ -15,8 +15,10 @@ import { inspectorConnection } from "./device-live-inspector.js";
 import { deviceParam } from "./device-param.js";
 import { deviceToken } from "./device-token.js";
 
-function handleNumber(value: any, _previous: any) {
-  if (Number.isNaN(Number(value))) {
+function handleNumber(value: string, _previous: unknown) {
+  // `Number("")` is 0, so an empty value would pass as a number: for
+  // --chunk-retention, 0 deletes every chunk when the next period starts.
+  if (value.trim() === "" || Number.isNaN(Number(value))) {
     throw `${value} is not a number`;
   }
   return Number(value);
@@ -340,4 +342,4 @@ Example:
     );
 }
 
-export { deviceCommands };
+export { deviceCommands, handleNumber };

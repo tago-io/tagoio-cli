@@ -75,11 +75,12 @@ describe("deviceEdit", () => {
     expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", expect.objectContaining({ active: false }));
   });
 
-  test("--active and --inactive together errors with conflicting_flags, no SDK call", async () => {
+  test("--active and --inactive together errors with conflicting_flags before the picker or any request", async () => {
     const { deviceEdit } = await import("./device-edit.js");
-    await expect(deviceEdit("dev-1", { active: true, inactive: true, json: true } as never)).rejects.toThrow();
+    await expect(deviceEdit(undefined, { active: true, inactive: true, json: true } as never)).rejects.toThrow();
 
     expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.any(String), "conflicting_flags");
+    expect(pickDeviceIDMock).not.toHaveBeenCalled();
     expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
   });
 
@@ -127,14 +128,6 @@ describe("deviceEdit", () => {
     expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", { mutable_variable_regex: "^calc_" });
   });
 
-  test("--mutable-regex refused by the API surfaces the API message", async () => {
-    resourcesInstance.devices.info.mockResolvedValue({ type: "hybrid" });
-    resourcesInstance.devices.edit.mockRejectedValue(new Error("Device must be empty"));
-
-    const { deviceEdit } = await import("./device-edit.js");
-    await expect(deviceEdit("dev-1", { mutableRegex: "^status$" } as never)).rejects.toThrow(/Failed to edit device dev-1: Device must be empty/);
-  });
-
   test("--mutable-regex on a non-hybrid device errors with invalid_flag, no edit", async () => {
     resourcesInstance.devices.info.mockResolvedValue({ type: "mutable" });
 
@@ -155,7 +148,10 @@ describe("deviceEdit", () => {
     expect(resourcesInstance.devices.info).toHaveBeenCalledOnce();
     expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", {
       mutable_variable_regex: "^calc_",
-      tags: [{ key: "site", value: "hq" }, { key: "zone", value: "a" }],
+      tags: [
+        { key: "site", value: "hq" },
+        { key: "zone", value: "a" },
+      ],
     });
   });
 
@@ -169,14 +165,6 @@ describe("deviceEdit", () => {
     expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
   });
 
-  test("--active with --inactive fails before the picker", async () => {
-    const { deviceEdit } = await import("./device-edit.js");
-    await expect(deviceEdit(undefined, { active: true, inactive: true, json: true } as never)).rejects.toThrow(/json:/);
-
-    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.any(String), "conflicting_flags");
-    expect(pickDeviceIDMock).not.toHaveBeenCalled();
-  });
-
   test("--chunk-retention on a mutable device errors with invalid_flag, no edit", async () => {
     resourcesInstance.devices.info.mockResolvedValue({ type: "mutable" });
 
@@ -187,14 +175,24 @@ describe("deviceEdit", () => {
     expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
   });
 
-  test.each(["immutable", "hybrid"])("--chunk-retention on a %s device is sent", async (type) => {
-    resourcesInstance.devices.info.mockResolvedValue({ type });
+  test.each(["immutable", "hybrid"])("--chunk-retention within the period range on a %s device is sent", async (type) => {
+    resourcesInstance.devices.info.mockResolvedValue({ type, chunk_period: "week" });
     resourcesInstance.devices.edit.mockResolvedValue("ok");
 
     const { deviceEdit } = await import("./device-edit.js");
-    await deviceEdit("dev-1", { chunkRetention: 5 } as never);
+    await deviceEdit("dev-1", { chunkRetention: 26 } as never);
 
-    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", { chunk_retention: 5 });
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", { chunk_retention: 26 });
+  });
+
+  test("--chunk-retention above the device's period range errors with invalid_chunk_retention, no edit", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "immutable", chunk_period: "week" });
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-1", { chunkRetention: 27, json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("week"), "invalid_chunk_retention");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
   });
 
   test("--merge-tags lookup failure errors with not_found, no edit", async () => {

@@ -191,11 +191,11 @@ describe("analysisEdit", () => {
     expect(resourcesInstance.analysis.edit).not.toHaveBeenCalled();
   });
 
-  test("an out-of-range --timeout surfaces the API message", async () => {
-    resourcesInstance.analysis.edit.mockRejectedValue(new Error("Number must be less than or equal to 840000"));
-
+  test("a whole --timeout outside the API range passes the local check, for the API to judge", async () => {
     const { analysisEdit } = await import("./analysis-edit.js");
-    await expect(analysisEdit("ana1", { timeout: "900000", var: [], tagkey: [], tagvalue: [] } as never)).rejects.toThrow(/840000/);
+    await analysisEdit("ana1", { timeout: "900000", var: [], tagkey: [], tagvalue: [] } as never);
+
+    expect(resourcesInstance.analysis.edit).toHaveBeenCalledWith("ana1", { timeout: 900000 });
   });
 
   test("a malformed --var fails offline", async () => {

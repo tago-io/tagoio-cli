@@ -3,6 +3,7 @@ import { Resources, type DeviceEditInfo, type DeviceInfo, type TagsObj } from "@
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
 import { pickDeviceIDFromTagoIO } from "../../prompt/pick-device-id-from-tagoio.js";
+import { MISSING_REGEX_CODE, MISSING_REGEX_MESSAGE, assertRetentionInRange, usesChunks } from "./device-create.js";
 
 interface IOptions {
   environment?: string;
@@ -78,14 +79,16 @@ function assertLocalFlags(options: IOptions) {
   }
 
   if (options.mutableRegex === "") {
-    failWith("Hybrid devices require a non-empty --mutable-regex.", "missing_mutable_regex", useJSON);
+    failWith(MISSING_REGEX_MESSAGE, MISSING_REGEX_CODE, useJSON);
   }
 }
 
 /**
  * @description Probed against a live profile: the API answers success and
  * drops --mutable-regex on a device that is not hybrid, and --chunk-retention
- * on a mutable one, so the device type is checked here. A hybrid device that
+ * on a mutable one, so the device type is checked here. It also accepts any
+ * retention up to 36 whatever the chunk period, so the documented range for
+ * the device's period is checked as device-create does. A hybrid device that
  * has data needs no check: the API refuses a regex change and says why.
  */
 function assertFlagsFitDevice(id: string, info: DeviceInfo | undefined, options: IOptions) {
@@ -96,9 +99,17 @@ function assertFlagsFitDevice(id: string, info: DeviceInfo | undefined, options:
     failWith(`Device ${id} is ${type}; --mutable-regex applies only to hybrid devices.`, "invalid_flag", useJSON);
   }
 
-  if (options.chunkRetention !== undefined && type !== "immutable" && type !== "hybrid") {
+  if (options.chunkRetention === undefined) {
+    return;
+  }
+
+  // usesChunks is the rule shared with device-create; the "mutable" test only
+  // narrows `info` so TypeScript sees its chunk_period.
+  if (!info || !usesChunks(type) || info.type === "mutable") {
     failWith(`Device ${id} is ${type}; --chunk-retention applies only to immutable and hybrid devices.`, "invalid_flag", useJSON);
   }
+
+  assertRetentionInRange(info.chunk_period, options.chunkRetention, useJSON);
 }
 
 /**
