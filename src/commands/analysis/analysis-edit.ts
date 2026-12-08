@@ -18,11 +18,13 @@ import { type AnalysisVariable, parseAnalysisVariables } from "./analysis-variab
  *     back as inactive
  *   - `variables` is declared as a single `{ key, value }` object, but the API
  *     demands an array and refuses the object outright
+ *   - `timeout` is not declared at all, but the API returns it and accepts it
  */
 type AnalysisEditPatch = Partial<Omit<AnalysisInfo, "active" | "variables">> & {
   active?: boolean;
   variables?: AnalysisVariable[];
   endpoint?: AnalysisEndpoint;
+  timeout?: number;
 };
 
 interface IOptions extends EndpointOptions {
@@ -31,6 +33,7 @@ interface IOptions extends EndpointOptions {
   description?: string;
   runtime?: string;
   runOn?: string;
+  timeout?: string;
   activate?: boolean;
   deactivate?: boolean;
   var?: string[];
@@ -107,6 +110,24 @@ function uploadFileName(fileName: string | null | undefined, runtime: string) {
   return runtime === "luau-rt2026" ? `${name.replace(/\.[^.]*$/, "")}.luau` : name;
 }
 
+/**
+ * @description Parses --timeout, in milliseconds. Probed against a live
+ * profile: the API refuses values outside 30000 to 840000 with a clear message,
+ * so the range is left to it. A fraction, though, gets only "Internal Error",
+ * so whole numbers are checked here.
+ */
+function parseTimeout(value: string | undefined, useJSON?: boolean): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (!/^\d+$/.test(value)) {
+    failWith(`Invalid --timeout "${value}". Pass whole milliseconds, such as 300000 for 5 minutes.`, "invalid_timeout", useJSON);
+  }
+
+  return Number(value);
+}
+
 function failWith(message: string, code: string, useJSON?: boolean): never {
   if (useJSON) {
     errorHandlerJSON(message, code);
@@ -133,6 +154,7 @@ async function analysisEdit(idArg: string | undefined, options: IOptions) {
   }
 
   assertRunOn(options.runOn, options);
+  const timeout = parseTimeout(options.timeout, options.json);
 
   // Parsed before any API call so a malformed pair costs no round trip.
   const variables = parseAnalysisVariables(options.var ?? [], options);
@@ -170,6 +192,10 @@ async function analysisEdit(idArg: string | undefined, options: IOptions) {
 
   if (options.activate || options.deactivate) {
     patch.active = Boolean(options.activate);
+  }
+
+  if (timeout !== undefined) {
+    patch.timeout = timeout;
   }
 
   if (options.clearVars) {
