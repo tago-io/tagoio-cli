@@ -36,10 +36,10 @@ function deviceCommands(program: Command) {
     .option("--connector <id>", "connector ID")
     .option("--serie <serial>", "serial number (EUI / MQTT client id / IMEI)")
     .option("--description <text>", "device description")
-    .option("--chunk-period <period>", "day|week|month|quarter (required for immutable and hybrid)")
+    .option("--chunk-period <period>", "day|week|month|quarter (immutable and hybrid only, and required there)")
     .option(
       "--chunk-retention <number>",
-      "chunks to retain; max by period: day 31, week 26, month/quarter 36 (required for immutable and hybrid)",
+      "chunks to retain; max by period: day 31, week 26, month/quarter 36 (immutable and hybrid only, and required there)",
       handleNumber,
     )
     .option("--mutable-regex <regex>", "variables matching this regex go to the mutable side (required for hybrid)")
@@ -97,7 +97,11 @@ Example:
     .option("--inactive", "set the device inactive")
     .option("--network <id>", "network ID")
     .option("--connector <id>", "connector ID")
-    .option("--chunk-retention <number>", "chunks to retain; max by period: day 31, week 26, month/quarter 36", handleNumber)
+    .option(
+      "--chunk-retention <number>",
+      "chunks to retain; max by period: day 31, week 26, month/quarter 36 (immutable and hybrid devices only)",
+      handleNumber,
+    )
     .option("--mutable-regex <regex>", "regex for variables kept on the mutable side (hybrid devices only, and only while the device has no data)")
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])

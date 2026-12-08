@@ -164,6 +164,51 @@ describe("deviceCreate", () => {
     expect(requireOrFailMock).not.toHaveBeenCalled();
   });
 
+  test("--type legacy is refused with invalid_type", async () => {
+    const { deviceCreate } = await import("./device-create.js");
+    await expect(deviceCreate("Old", { type: "legacy", network: "net-1", connector: "con-1", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("legacy"), "invalid_type");
+    expect(resourcesInstance.devices.create).not.toHaveBeenCalled();
+  });
+
+  test("--chunk-retention 0 alone on the default mutable type errors with invalid_flag before any prompt", async () => {
+    const { deviceCreate } = await import("./device-create.js");
+    await expect(deviceCreate(undefined, { chunkRetention: 0, json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("--chunk-retention"), "invalid_flag");
+    expect(requireOrFailMock).not.toHaveBeenCalled();
+    expect(resourcesInstance.devices.create).not.toHaveBeenCalled();
+  });
+
+  test("--chunk-period alone on a mutable device errors with invalid_flag", async () => {
+    const { deviceCreate } = await import("./device-create.js");
+    await expect(deviceCreate("Mut", { type: "mutable", network: "net-1", connector: "con-1", chunkPeriod: "month", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("--chunk-period"), "invalid_flag");
+    expect(resourcesInstance.devices.create).not.toHaveBeenCalled();
+  });
+
+  test("an empty --mutable-regex on hybrid counts as missing", async () => {
+    const { deviceCreate } = await import("./device-create.js");
+    await expect(
+      deviceCreate("Hyb", { type: "hybrid", network: "net-1", connector: "con-1", chunkPeriod: "month", chunkRetention: 12, mutableRegex: "", json: true } as never),
+    ).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.any(String), "missing_mutable_regex");
+    expect(resourcesInstance.devices.create).not.toHaveBeenCalled();
+  });
+
+  test("chunk-retention above the period max errors on hybrid too", async () => {
+    const { deviceCreate } = await import("./device-create.js");
+    await expect(
+      deviceCreate("Hyb", { type: "hybrid", network: "net-1", connector: "con-1", chunkPeriod: "week", chunkRetention: 27, mutableRegex: "^calc_", json: true } as never),
+    ).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("chunk-retention"), "invalid_chunk_retention");
+    expect(resourcesInstance.devices.create).not.toHaveBeenCalled();
+  });
+
   test("unknown --type errors with invalid_type, no SDK call", async () => {
     const { deviceCreate } = await import("./device-create.js");
     await expect(

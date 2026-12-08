@@ -1112,10 +1112,10 @@ serial number (EUI / MQTT client id / IMEI)
 device description
 .TP
 \\fB\\-\\-chunk\\-period\\fR \\fI<period>\\fR
-day|week|month|quarter (required for immutable and hybrid)
+day|week|month|quarter (immutable and hybrid only, and required there)
 .TP
 \\fB\\-\\-chunk\\-retention\\fR \\fI<number>\\fR
-chunks to retain; max by period: day 31, week 26, month/quarter 36 (required for immutable and hybrid)
+chunks to retain; max by period: day 31, week 26, month/quarter 36 (immutable and hybrid only, and required there)
 .TP
 \\fB\\-\\-mutable\\-regex\\fR \\fI<regex>\\fR
 variables matching this regex go to the mutable side (required for hybrid)
@@ -1192,7 +1192,7 @@ network ID
 connector ID
 .TP
 \\fB\\-\\-chunk\\-retention\\fR \\fI<number>\\fR
-chunks to retain; max by period: day 31, week 26, month/quarter 36
+chunks to retain; max by period: day 31, week 26, month/quarter 36 (immutable and hybrid devices only)
 .TP
 \\fB\\-\\-mutable\\-regex\\fR \\fI<regex>\\fR
 regex for variables kept on the mutable side (hybrid devices only, and only while the device has no data)

@@ -62,16 +62,31 @@ function validateStorageOptions(options: IOptions): DeviceType {
     failWith("Immutable and hybrid devices require --chunk-period and --chunk-retention.", "missing_chunk_config", useJSON);
   }
 
+  // An empty regex counts as missing, the same rule device-edit applies.
   if (type === "hybrid" && !options.mutableRegex) {
-    failWith("Hybrid devices require --mutable-regex.", "missing_mutable_regex", useJSON);
+    failWith("Hybrid devices require a non-empty --mutable-regex.", "missing_mutable_regex", useJSON);
+  }
+
+  assertFlagsMatchType(type, options);
+  assertChunkRetention(options);
+  return type;
+}
+
+/**
+ * @description Refuses storage flags the chosen type does not use. The API
+ * drops them without a word, so a forgotten --type would otherwise create a
+ * mutable device with no retention and exit 0.
+ */
+function assertFlagsMatchType(type: DeviceType, options: IOptions) {
+  const useJSON = Boolean(options.json);
+
+  if (!usesChunks(type) && (options.chunkPeriod !== undefined || options.chunkRetention !== undefined)) {
+    failWith("--chunk-period and --chunk-retention apply only to --type immutable or hybrid.", "invalid_flag", useJSON);
   }
 
   if (type !== "hybrid" && options.mutableRegex !== undefined) {
     failWith("--mutable-regex applies only to --type hybrid.", "invalid_flag", useJSON);
   }
-
-  assertChunkRetention(options);
-  return type;
 }
 
 function assertChunkRetention(options: IOptions) {

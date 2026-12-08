@@ -66,12 +66,49 @@ async function applyDeviceEdit(resources: Resources, id: string, patch: DeviceEd
 }
 
 /**
- * @description Reads the device only when a flag needs it: --mutable-regex to
- * check the type, and --merge-tags to keep the existing tags. One read serves
- * both.
+ * @description Checks that need no request, so a bad flag fails before the
+ * device picker lists devices. An empty regex counts as missing, the same rule
+ * device-create applies.
+ */
+function assertLocalFlags(options: IOptions) {
+  const useJSON = Boolean(options.json);
+
+  if (options.active && options.inactive) {
+    failWith("Conflicting flags: pass only one of --active or --inactive.", "conflicting_flags", useJSON);
+  }
+
+  if (options.mutableRegex === "") {
+    failWith("Hybrid devices require a non-empty --mutable-regex.", "missing_mutable_regex", useJSON);
+  }
+}
+
+/**
+ * @description Probed against a live profile: the API answers success and
+ * drops --mutable-regex on a device that is not hybrid, and --chunk-retention
+ * on a mutable one, so the device type is checked here. A hybrid device that
+ * has data needs no check: the API refuses a regex change and says why.
+ */
+function assertFlagsFitDevice(id: string, info: DeviceInfo | undefined, options: IOptions) {
+  const useJSON = Boolean(options.json);
+  const type = info?.type;
+
+  if (options.mutableRegex !== undefined && type !== "hybrid") {
+    failWith(`Device ${id} is ${type}; --mutable-regex applies only to hybrid devices.`, "invalid_flag", useJSON);
+  }
+
+  if (options.chunkRetention !== undefined && type !== "immutable" && type !== "hybrid") {
+    failWith(`Device ${id} is ${type}; --chunk-retention applies only to immutable and hybrid devices.`, "invalid_flag", useJSON);
+  }
+}
+
+/**
+ * @description Reads the device only when a flag needs it: --mutable-regex
+ * and --chunk-retention to check the type, and --merge-tags to keep the
+ * existing tags. One read serves all three.
  */
 async function readDeviceIfNeeded(resources: Resources, id: string, options: IOptions): Promise<DeviceInfo | undefined> {
-  const needsInfo = options.mutableRegex !== undefined || (Boolean(options.tagkey?.length) && options.mergeTags);
+  const needsType = options.mutableRegex !== undefined || options.chunkRetention !== undefined;
+  const needsInfo = needsType || (Boolean(options.tagkey?.length) && options.mergeTags);
   if (!needsInfo) {
     return undefined;
   }
@@ -88,6 +125,7 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
     failWith("Environment not found", "env_not_found", Boolean(options.json));
   }
 
+  assertLocalFlags(options);
   const resources = new Resources({ token: config.profileToken, region: config.profileRegion });
 
   let id = idArg;
@@ -106,9 +144,6 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
   if (options.description !== undefined) {
     patch.description = options.description;
   }
-  if (options.active && options.inactive) {
-    failWith("Conflicting flags: pass only one of --active or --inactive.", "conflicting_flags", Boolean(options.json));
-  }
   if (options.active || options.inactive) {
     patch.active = Boolean(options.active);
   }
@@ -123,14 +158,9 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
   }
 
   const info = await readDeviceIfNeeded(resources, id, options);
+  assertFlagsFitDevice(id, info, options);
 
-  // Probed against a live profile: on a device that is not hybrid, the API
-  // answers success and drops the regex, so the type is checked here. A device
-  // that has data needs no check: the API refuses that change and says why.
   if (options.mutableRegex !== undefined) {
-    if (info?.type !== "hybrid") {
-      failWith(`Device ${id} is ${info?.type}; --mutable-regex applies only to hybrid devices.`, "invalid_flag", Boolean(options.json));
-    }
     patch.mutable_variable_regex = options.mutableRegex;
   }
 

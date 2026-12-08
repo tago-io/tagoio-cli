@@ -159,6 +159,54 @@ describe("deviceEdit", () => {
     });
   });
 
+  test("an empty --mutable-regex errors with missing_mutable_regex before the picker or any request", async () => {
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit(undefined, { mutableRegex: "", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("non-empty"), "missing_mutable_regex");
+    expect(pickDeviceIDMock).not.toHaveBeenCalled();
+    expect(resourcesInstance.devices.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
+  test("--active with --inactive fails before the picker", async () => {
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit(undefined, { active: true, inactive: true, json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.any(String), "conflicting_flags");
+    expect(pickDeviceIDMock).not.toHaveBeenCalled();
+  });
+
+  test("--chunk-retention on a mutable device errors with invalid_flag, no edit", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "mutable" });
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-1", { chunkRetention: 5, json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("is mutable"), "invalid_flag");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
+  test.each(["immutable", "hybrid"])("--chunk-retention on a %s device is sent", async (type) => {
+    resourcesInstance.devices.info.mockResolvedValue({ type });
+    resourcesInstance.devices.edit.mockResolvedValue("ok");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-1", { chunkRetention: 5 } as never);
+
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", { chunk_retention: 5 });
+  });
+
+  test("--merge-tags lookup failure errors with not_found, no edit", async () => {
+    resourcesInstance.devices.info.mockRejectedValue(new Error("Device can't be found"));
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-x", { tagkey: ["zone"], tagvalue: ["a"], mergeTags: true, json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("dev-x"), "not_found");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
   test("device lookup failure errors with not_found, no edit", async () => {
     resourcesInstance.devices.info.mockRejectedValue(new Error("Device not found"));
 
