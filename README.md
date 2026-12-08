@@ -103,7 +103,7 @@ List of commands of the CLI
 | **Devices** | |
 | dv-crt, device-create [name] | create a new device. |
 | dv-dlt, device-delete [ID/Token] | permanently delete a device and all its data. |
-| dv-ed, device-edit [ID/Token] | edit a device's name, tags, status, network/connector, or retention. |
+| dv-ed, device-edit [ID/Token] | edit a device's name, tags, status, network/connector, retention, or hybrid regex. |
 | dv-tkn, device-token [ID/Token] | manage device tokens: create, delete, or list. |
 | dv-prm, device-param [ID/Token] | manage device configuration parameters: set, delete, or list. |
 | inspect, device-inspector [ID/Token] | connect to your Device Live Inspector |

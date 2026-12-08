@@ -117,6 +117,58 @@ describe("deviceEdit", () => {
     expect(sentTags).toHaveLength(3);
   });
 
+  test("--mutable-regex on a hybrid device sends mutable_variable_regex", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "hybrid" });
+    resourcesInstance.devices.edit.mockResolvedValue("ok");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-1", { mutableRegex: "^calc_" } as never);
+
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", { mutable_variable_regex: "^calc_" });
+  });
+
+  test("--mutable-regex refused by the API surfaces the API message", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "hybrid" });
+    resourcesInstance.devices.edit.mockRejectedValue(new Error("Device must be empty"));
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-1", { mutableRegex: "^status$" } as never)).rejects.toThrow(/Failed to edit device dev-1: Device must be empty/);
+  });
+
+  test("--mutable-regex on a non-hybrid device errors with invalid_flag, no edit", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "mutable" });
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-1", { mutableRegex: "x", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("is mutable"), "invalid_flag");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
+  test("--mutable-regex with --merge-tags reads the device once", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "hybrid", tags: [{ key: "site", value: "hq" }] });
+    resourcesInstance.devices.edit.mockResolvedValue("ok");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-1", { mutableRegex: "^calc_", tagkey: ["zone"], tagvalue: ["a"], mergeTags: true } as never);
+
+    expect(resourcesInstance.devices.info).toHaveBeenCalledOnce();
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", {
+      mutable_variable_regex: "^calc_",
+      tags: [{ key: "site", value: "hq" }, { key: "zone", value: "a" }],
+    });
+  });
+
+  test("device lookup failure errors with not_found, no edit", async () => {
+    resourcesInstance.devices.info.mockRejectedValue(new Error("Device not found"));
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-x", { mutableRegex: "x", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("dev-x"), "not_found");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
   test("--json emits {id, updated:true}", async () => {
     resourcesInstance.devices.edit.mockResolvedValue("updated");
 

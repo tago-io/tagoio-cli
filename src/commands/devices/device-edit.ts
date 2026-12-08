@@ -1,4 +1,4 @@
-import { Resources, type DeviceEditInfo, type TagsObj } from "@tago-io/sdk";
+import { Resources, type DeviceEditInfo, type DeviceInfo, type TagsObj } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
@@ -13,6 +13,7 @@ interface IOptions {
   network?: string;
   connector?: string;
   chunkRetention?: number;
+  mutableRegex?: string;
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
@@ -64,6 +65,23 @@ async function applyDeviceEdit(resources: Resources, id: string, patch: DeviceEd
   successMSG(`Device ${id} updated.`);
 }
 
+/**
+ * @description Reads the device only when a flag needs it: --mutable-regex to
+ * check the type, and --merge-tags to keep the existing tags. One read serves
+ * both.
+ */
+async function readDeviceIfNeeded(resources: Resources, id: string, options: IOptions): Promise<DeviceInfo | undefined> {
+  const needsInfo = options.mutableRegex !== undefined || (Boolean(options.tagkey?.length) && options.mergeTags);
+  if (!needsInfo) {
+    return undefined;
+  }
+
+  return resources.devices.info(id).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    failWith(`Device ${id} not found: ${message}`, "not_found", Boolean(options.json));
+  });
+}
+
 async function deviceEdit(idArg: string | undefined, options: IOptions) {
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
@@ -104,10 +122,21 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
     patch.chunk_retention = options.chunkRetention;
   }
 
+  const info = await readDeviceIfNeeded(resources, id, options);
+
+  // Probed against a live profile: on a device that is not hybrid, the API
+  // answers success and drops the regex, so the type is checked here. A device
+  // that has data needs no check: the API refuses that change and says why.
+  if (options.mutableRegex !== undefined) {
+    if (info?.type !== "hybrid") {
+      failWith(`Device ${id} is ${info?.type}; --mutable-regex applies only to hybrid devices.`, "invalid_flag", Boolean(options.json));
+    }
+    patch.mutable_variable_regex = options.mutableRegex;
+  }
+
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
     if (options.mergeTags) {
-      const info = await resources.devices.info(id);
       patch.tags = mergeTags(info?.tags ?? [], incoming);
     } else {
       patch.tags = incoming;
