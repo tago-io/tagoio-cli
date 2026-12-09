@@ -185,6 +185,16 @@ List of commands of the CLI
 | ru-crt, run-user-create [email] | create a new TagoRUN user, typing the password at a masked prompt. |
 | ru-ed, run-user-edit [ID] | edit a TagoRUN user, reset their password or change their tags. |
 | ru-dlt, run-user-delete [ID] | permanently delete a TagoRUN user. |
+| rs-ls, run-sidebar-list | list the buttons in the TagoRUN sidebar. |
+| rs-imp, run-sidebar-import | replace every TagoRUN sidebar button with the ones in a JSON file. |
+| rs-add, run-sidebar-add | add a button to the TagoRUN sidebar. |
+| rs-rm, run-sidebar-remove [button] | remove a button from the TagoRUN sidebar. |
+| rs-mv, run-sidebar-move [button] | move a TagoRUN sidebar button to another position. |
+| ret-ls, run-email-template-list | list the TagoRUN email templates. |
+| ret-nf, run-email-template-info [key] | show the subject and body of a TagoRUN email template. |
+| ret-ed, run-email-template-edit [key] | change the subject or body of a TagoRUN email template, or create one. |
+| ret-dlt, run-email-template-delete [key] | delete a TagoRUN email template. |
+| ret-tst, run-email-template-test [key] | send a test email from a TagoRUN email template to your account email. |
 | | |
 | **Profiles** | |
 | export, app-export | export application from one profile to another |

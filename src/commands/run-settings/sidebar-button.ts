@@ -1,0 +1,248 @@
+import { randomBytes } from "node:crypto";
+
+import type { Resources } from "@tago-io/sdk";
+
+import { errorText, failWith, readRunSettings, saveRunSettings } from "./run-settings-lib.js";
+
+/**
+ * The `type` values the Admin writes, read back from a profile with one button
+ * of each action. The API stores any string, so this list is the only check.
+ * The empty string is a disabled button.
+ */
+const SIDEBAR_BUTTON_TYPES = ["", "dashboard", "iframe", "html", "external", "wifi"] as const;
+const SIDEBAR_PLATFORMS = ["all", "desktop", "mobile"] as const;
+
+type SidebarButtonType = (typeof SIDEBAR_BUTTON_TYPES)[number];
+type SidebarPlatform = (typeof SIDEBAR_PLATFORMS)[number];
+
+interface SidebarCondition {
+  tag_key: string;
+  tag_value: string;
+}
+
+/**
+ * The stored shape, wider than the SDK's `RunInfo["sidebar_buttons"]`. The
+ * index signature keeps fields this CLI does not know, such as the legacy
+ * `href`, through a read and write.
+ */
+interface SidebarButton {
+  id?: string;
+  text: string;
+  type: SidebarButtonType;
+  value?: string;
+  color?: string;
+  iconUrl?: string;
+  width?: string;
+  isInNewLine?: boolean;
+  platform_visibility?: SidebarPlatform;
+  conditions?: SidebarCondition[];
+  [field: string]: unknown;
+}
+
+/** What the CLI calls the disabled type, since `--type ""` is awkward to type. */
+const DISABLED_TYPE_NAME = "disabled";
+
+const TYPE_LABELS: Record<SidebarButtonType, string> = {
+  "": "disabled",
+  dashboard: "dashboard",
+  iframe: "iframe",
+  html: "HTML file",
+  external: "external link",
+  wifi: "Wi-Fi setup",
+};
+
+const TYPES_NEEDING_VALUE = new Set<string>(["iframe", "html", "external"]);
+const DASHBOARD_ID = /^[0-9a-f]{24}$/i;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function typeProblem(button: Record<string, unknown>): string | undefined {
+  if ((SIDEBAR_BUTTON_TYPES as readonly unknown[]).includes(button.type)) {
+    return undefined;
+  }
+  const accepted = SIDEBAR_BUTTON_TYPES.map((type) => (type === "" ? `"" (${DISABLED_TYPE_NAME})` : type)).join(", ");
+  return `type ${JSON.stringify(button.type)} is not one of: ${accepted}`;
+}
+
+function platformProblem(button: Record<string, unknown>): string | undefined {
+  const platform = button.platform_visibility;
+  if (platform === undefined || (SIDEBAR_PLATFORMS as readonly unknown[]).includes(platform)) {
+    return undefined;
+  }
+  return `platform_visibility ${JSON.stringify(platform)} is not one of: ${SIDEBAR_PLATFORMS.join(", ")}`;
+}
+
+function valueProblem(button: Record<string, unknown>): string | undefined {
+  const value = button.value;
+  if (button.type === "dashboard" && !(typeof value === "string" && DASHBOARD_ID.test(value))) {
+    return "a dashboard button needs value set to a 24-character dashboard ID";
+  }
+  if (TYPES_NEEDING_VALUE.has(button.type as string) && !(typeof value === "string" && value.trim())) {
+    return `a ${button.type} button needs value set to its URL`;
+  }
+  if (value !== undefined && typeof value !== "string") {
+    return "value must be a string";
+  }
+  return undefined;
+}
+
+function isCondition(item: unknown): boolean {
+  return isPlainObject(item) && typeof item.tag_key === "string" && item.tag_key !== "" && typeof item.tag_value === "string";
+}
+
+function conditionsProblem(button: Record<string, unknown>): string | undefined {
+  const conditions = button.conditions;
+  if (conditions === undefined || (Array.isArray(conditions) && conditions.every(isCondition))) {
+    return undefined;
+  }
+  return 'conditions must be an array of { "tag_key": "...", "tag_value": "..." }';
+}
+
+/** Returns what is wrong with one button, or undefined when it is valid. */
+function findButtonProblem(item: unknown): string | undefined {
+  if (!isPlainObject(item)) {
+    return "must be a JSON object";
+  }
+  if (typeof item.text !== "string") {
+    return "text must be a string";
+  }
+  if (item.id !== undefined && !(typeof item.id === "string" && item.id)) {
+    return "id must be a non-empty string; leave it out to get a new one";
+  }
+  return typeProblem(item) ?? platformProblem(item) ?? valueProblem(item) ?? conditionsProblem(item);
+}
+
+/** The button's text for messages. Stored buttons may have none, since the API does not require it. */
+function buttonName(button: unknown): string {
+  return isPlainObject(button) && typeof button.text === "string" ? JSON.stringify(button.text) : "(no text)";
+}
+
+function describeButton(item: unknown, index: number): string {
+  return `#${index + 1} ${buttonName(item)}`;
+}
+
+/** An id that a new or changed button shares with another button. Duplicates already stored are left alone. */
+function findDuplicateId(buttons: SidebarButton[], isUnchanged: (item: unknown) => boolean): string | undefined {
+  const counts = new Map<string, number>();
+  for (const { id } of buttons) {
+    if (id) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  const duplicated = buttons.find((button) => button.id && (counts.get(button.id) ?? 0) > 1 && !isUnchanged(button));
+  return duplicated?.id;
+}
+
+/**
+ * Checks the buttons and fails on the first problem, naming its position and
+ * text. `isUnchanged` skips buttons already stored as they are, so a bad button
+ * saved earlier (the API accepts anything) does not block editing the others.
+ */
+function validateSidebarButtons(items: unknown[], useJSON?: boolean, isUnchanged: (item: unknown) => boolean = () => false): SidebarButton[] {
+  for (const [index, item] of items.entries()) {
+    if (isUnchanged(item)) {
+      continue;
+    }
+    const problem = findButtonProblem(item);
+    if (problem) {
+      failWith(`${describeButton(item, index)}: ${problem}.`, "invalid_button", useJSON);
+    }
+  }
+  const buttons = items as SidebarButton[];
+  const duplicate = findDuplicateId(buttons, isUnchanged);
+  if (duplicate) {
+    failWith(`The id ${duplicate} is used by more than one button. Remove it from one of them to get a new id.`, "invalid_button", useJSON);
+  }
+  return buttons;
+}
+
+/** A 21-character URL-safe id, the same shape the Admin gives its buttons. */
+function generateButtonId(): string {
+  return randomBytes(16).toString("base64url").slice(0, 21);
+}
+
+/** Gives an id to new or changed buttons without one. Unchanged buttons stay exactly as stored. */
+function assignMissingIds(buttons: SidebarButton[], isUnchanged: (item: unknown) => boolean = () => false): SidebarButton[] {
+  return buttons.map((button) => (button.id || isUnchanged(button) ? button : { ...button, id: generateButtonId() }));
+}
+
+/** Maps the CLI's `--type` value to the stored one: "disabled" is stored as "". */
+function toStoredType(cliType: string): string {
+  return cliType === DISABLED_TYPE_NAME ? "" : cliType;
+}
+
+function typeLabel(type: string): string {
+  return TYPE_LABELS[type as SidebarButtonType] ?? type;
+}
+
+/**
+ * The API stores a dashboard button whatever its value, and the portal then
+ * shows a button that opens nothing. One read per distinct dashboard catches
+ * that before the save. Unchanged buttons are skipped, like in validation, so a
+ * dashboard deleted earlier does not block editing the other buttons.
+ */
+async function assertDashboardsExist(
+  resources: Resources,
+  buttons: SidebarButton[],
+  useJSON?: boolean,
+  isUnchanged: (item: unknown) => boolean = () => false,
+): Promise<void> {
+  const toCheck = buttons.filter((button) => button.type === "dashboard" && !isUnchanged(button));
+  const dashboardIds = new Set(toCheck.map((button) => button.value as string));
+  for (const dashboardId of dashboardIds) {
+    const failure = await resources.dashboards.info(dashboardId).then(
+      () => undefined,
+      (error: unknown) => errorText(error),
+    );
+    if (failure !== undefined) {
+      const index = buttons.findIndex((button) => button.value === dashboardId && !isUnchanged(button));
+      failWith(`${describeButton(buttons[index], index)}: dashboard ${dashboardId} could not be read: ${failure}`, "invalid_button", useJSON);
+    }
+  }
+}
+
+/**
+ * Finds a button by id, or by its 1-based position in `run-sidebar-list`.
+ * The id is tried first, so an id made only of digits still resolves.
+ */
+function resolveButtonIndex(buttons: SidebarButton[], reference: string, useJSON?: boolean): number {
+  const byId = buttons.findIndex((button) => button.id === reference);
+  if (byId !== -1) {
+    return byId;
+  }
+  const position = Number(reference);
+  if (Number.isInteger(position) && position >= 1 && position <= buttons.length) {
+    return position - 1;
+  }
+  return failWith(`No sidebar button matches "${reference}". Pass its id or a position from 1 to ${buttons.length}.`, "not_found", useJSON);
+}
+
+async function loadSidebar(resources: Resources, useJSON?: boolean): Promise<SidebarButton[]> {
+  const settings = await readRunSettings(resources, useJSON);
+  return (settings.sidebar_buttons ?? []) as SidebarButton[];
+}
+
+async function saveSidebar(resources: Resources, buttons: SidebarButton[], useJSON?: boolean): Promise<void> {
+  await saveRunSettings(resources, { sidebar_buttons: buttons }, useJSON);
+}
+
+export {
+  DISABLED_TYPE_NAME,
+  SIDEBAR_BUTTON_TYPES,
+  SIDEBAR_PLATFORMS,
+  assertDashboardsExist,
+  assignMissingIds,
+  buttonName,
+  describeButton,
+  findButtonProblem,
+  generateButtonId,
+  loadSidebar,
+  resolveButtonIndex,
+  saveSidebar,
+  toStoredType,
+  typeLabel,
+  validateSidebarButtons,
+};
+export type { SidebarButton, SidebarButtonType, SidebarCondition, SidebarPlatform };

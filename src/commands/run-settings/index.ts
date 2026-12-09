@@ -1,0 +1,267 @@
+import { Command } from "commander";
+
+import { cmdRepeatableValue } from "../../lib/commander-repeatable.js";
+import { runEmailTemplateDelete } from "./run-email-template-delete.js";
+import { runEmailTemplateEdit } from "./run-email-template-edit.js";
+import { runEmailTemplateInfo } from "./run-email-template-info.js";
+import { runEmailTemplateList } from "./run-email-template-list.js";
+import { runEmailTemplateTest } from "./run-email-template-test.js";
+import { runSidebarAdd } from "./run-sidebar-add.js";
+import { runSidebarImport } from "./run-sidebar-import.js";
+import { runSidebarList } from "./run-sidebar-list.js";
+import { runSidebarMove } from "./run-sidebar-move.js";
+import { runSidebarRemove } from "./run-sidebar-remove.js";
+
+const ENV_FLAGS = "--env, --environment [environment]";
+const ENV_HELP = "environment from config.js";
+
+function sidebarCommands(program: Command) {
+  program
+    .command("run-sidebar-list")
+    .alias("rs-ls")
+    .description("list the buttons in the TagoRUN sidebar.")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--json", "print the buttons as stored, ready to edit and import")
+    .action(runSidebarList)
+    .addHelpText(
+      "after",
+      `
+    Positions start at 1 and are what run-sidebar-move and run-sidebar-remove
+    accept, along with the button id.
+
+    To change one button, save the list, edit the file and import it back.
+
+Example:
+    $ tagoio run-sidebar-list
+    $ tagoio run-sidebar-list --json > sidebar.json
+       `,
+    );
+
+  program
+    .command("run-sidebar-import")
+    .alias("rs-imp")
+    .description("replace every TagoRUN sidebar button with the ones in a JSON file.")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--file <path>", "JSON array of buttons, as run-sidebar-list --json prints it")
+    .option("-y, --yes", "skip the confirmation")
+    .option("--silent", "do not prompt")
+    .option("--json", "return result as json")
+    .action(runSidebarImport)
+    .addHelpText(
+      "after",
+      `
+    The file replaces the whole sidebar. Buttons left out of it are removed.
+
+    Each button needs text and a type: "" (disabled), dashboard, iframe, html,
+    external or wifi. Dashboard buttons need the dashboard ID in value, and the
+    dashboard must exist in this profile. iframe, html and external buttons need
+    a URL in value. platform_visibility, when set, is all, desktop or mobile.
+    Conditions are { "tag_key": "...", "tag_value": "..." } pairs.
+
+    Buttons without an id get a new one. Other fields are saved as given.
+
+    Only buttons the file adds or changes are checked. A button left exactly as
+    it is stored passes, even if it would fail the checks above, so one broken
+    button does not block editing the rest. Leave the buttons you do not change
+    exactly as run-sidebar-list printed them: a tool that reorders keys makes
+    every button count as changed.
+
+Example:
+    $ tagoio run-sidebar-list --json > sidebar.json
+    $ tagoio run-sidebar-import --file sidebar.json
+    $ tagoio run-sidebar-import --file sidebar.json -y --env prod
+       `,
+    );
+
+  program
+    .command("run-sidebar-add")
+    .alias("rs-add")
+    .description("add a button to the TagoRUN sidebar.")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--text <text>", "label under the icon, or a dictionary key such as #APP.HOME#")
+    .option("--type <type>", "disabled, dashboard, iframe, html, external or wifi")
+    .option("--value <value>", "dashboard ID for dashboard, URL for iframe, html and external")
+    .option("--color <color>", "icon color, e.g. #A6A6A6")
+    .option("--icon <url>", "URL of the SVG icon")
+    .option("--platform <platform>", "all, desktop or mobile (default: all)")
+    .option("--new-line", "start a new line of buttons with this one")
+    .option("--position <number>", "1-based position (default: last)")
+    .option("-k, --tagkey [key]", "show only to users with this tag key (pairs with --tagvalue)", cmdRepeatableValue, [])
+    .option("-v, --tagvalue [value]", "tag value for the matching --tagkey", cmdRepeatableValue, [])
+    .option("--json", "return result as json")
+    .action(runSidebarAdd)
+    .addHelpText(
+      "after",
+      `
+    A button with tag conditions is shown to users who have at least one of the
+    tags. Without conditions every user sees it.
+
+    The wifi type needs Setup Wi-Fi device turned on in the Run's Mobile
+    Features tab.
+
+Example:
+    $ tagoio run-sidebar-add --text Sensors --type dashboard --value 6ae33b88fbc322000c5ccbb8
+    $ tagoio run-sidebar-add --text Docs --type external --value https://docs.tago.io --position 1
+    $ tagoio run-sidebar-add --text Admin --type dashboard --value 6ae33b8810a1f8000c7eee2c -k access -v admin
+       `,
+    );
+
+  program
+    .command("run-sidebar-remove")
+    .alias("rs-rm")
+    .description("remove a button from the TagoRUN sidebar.")
+    .argument("[button]", "button id, or its position in run-sidebar-list")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("-y, --yes", "skip the confirmation")
+    .option("--silent", "do not prompt")
+    .option("--json", "return result as json")
+    .action(runSidebarRemove)
+    .addHelpText(
+      "after",
+      `
+Example:
+    $ tagoio run-sidebar-remove 3
+    $ tagoio run-sidebar-remove UDTV_6pAxhwJXVwqKWPoe -y
+       `,
+    );
+
+  program
+    .command("run-sidebar-move")
+    .alias("rs-mv")
+    .description("move a TagoRUN sidebar button to another position.")
+    .argument("[button]", "button id, or its position in run-sidebar-list")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--to <number>", "1-based position to move the button to")
+    .option("--json", "return result as json")
+    .action(runSidebarMove)
+    .addHelpText(
+      "after",
+      `
+Example:
+    $ tagoio run-sidebar-move 5 --to 1
+    $ tagoio run-sidebar-move UDTV_6pAxhwJXVwqKWPoe --to 2
+       `,
+    );
+}
+
+function emailTemplateCommands(program: Command) {
+  program
+    .command("run-email-template-list")
+    .alias("ret-ls")
+    .description("list the TagoRUN email templates.")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--json", "return json list")
+    .action(runEmailTemplateList)
+    .addHelpText(
+      "after",
+      `
+Example:
+    $ tagoio run-email-template-list
+    $ tagoio run-email-template-list --json
+       `,
+    );
+
+  program
+    .command("run-email-template-info")
+    .alias("ret-nf")
+    .description("show the subject and body of a TagoRUN email template.")
+    .argument("[key]", "template key, e.g. password_recover")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--body", "print only the body, ready to save to a file")
+    .option("--json", "return result as json")
+    .action(runEmailTemplateInfo)
+    .addHelpText(
+      "after",
+      `
+    The body can be Markdown or HTML. The default templates use Markdown.
+
+Example:
+    $ tagoio run-email-template-info password_recover
+    $ tagoio run-email-template-info password_recover --body > password_recover.md
+       `,
+    );
+
+  program
+    .command("run-email-template-edit")
+    .alias("ret-ed")
+    .description("change the subject or body of a TagoRUN email template, or create one.")
+    .argument("[key]", "template key, e.g. password_recover")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--subject <subject>", "new subject")
+    .option("--file <path>", "file with the new body")
+    .option("--create", "create a template with a new key (needs --subject and --file)")
+    .option("--json", "return result as json")
+    .action(runEmailTemplateEdit)
+    .addHelpText(
+      "after",
+      `
+    Without --create the key must already exist, so a typo in the key fails
+    with the list of existing templates instead of adding an unused one.
+
+    Templates you create can be used by key from an Analysis, through the
+    email service's template option, or when creating a TagoRUN user.
+
+    Variables such as $name$ in the subject or body are replaced when the email
+    is sent.
+
+Example:
+    $ tagoio run-email-template-info password_recover --body > password_recover.md
+    $ tagoio run-email-template-edit password_recover --file password_recover.md
+    $ tagoio run-email-template-edit password_recover --subject "Reset your password"
+    $ tagoio run-email-template-edit battery_alert --create --subject "Low battery" --file battery.md
+       `,
+    );
+
+  program
+    .command("run-email-template-delete")
+    .alias("ret-dlt")
+    .description("delete a TagoRUN email template.")
+    .argument("[key]", "template key")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("-y, --yes", "skip the confirmation")
+    .option("--silent", "do not prompt")
+    .option("--json", "return result as json")
+    .action(runEmailTemplateDelete)
+    .addHelpText(
+      "after",
+      `
+Example:
+    $ tagoio run-email-template-delete battery_alert
+    $ tagoio run-email-template-delete battery_alert -y
+       `,
+    );
+
+  program
+    .command("run-email-template-test")
+    .alias("ret-tst")
+    .description("send a test email from a TagoRUN email template to your account email.")
+    .argument("[key]", "template key; leave out to test --subject and --file alone")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--subject <subject>", "subject to send instead of the saved one")
+    .option("--file <path>", "file to send instead of the saved body")
+    .option("--json", "return result as json")
+    .action(runEmailTemplateTest)
+    .addHelpText(
+      "after",
+      `
+    The test goes to the email of the TagoIO account that owns the profile.
+    Variables are filled with sample values: $name$, for example, arrives as
+    "John Doe".
+
+    Pass --file to try a draft before saving it with run-email-template-edit.
+
+Example:
+    $ tagoio run-email-template-test password_recover
+    $ tagoio run-email-template-test password_recover --file draft.md
+    $ tagoio run-email-template-test --subject "Hello" --file draft.md
+       `,
+    );
+}
+
+/** Registers under the "Run" header that runUserCommands adds, so it must be called right after it. */
+function runSettingsCommands(program: Command) {
+  sidebarCommands(program);
+  emailTemplateCommands(program);
+}
+
+export { runSettingsCommands };

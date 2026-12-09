@@ -3457,6 +3457,267 @@ Example:
     $ tagoio run\\-user\\-delete 62151835435d540010b768c4
     $ tagoio run\\-user\\-delete 62151835435d540010b768c4 \\-y
 .fi
+.SS run\\-sidebar\\-list
+list the buttons in the TagoRUN sidebar.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-json\\fR
+print the buttons as stored, ready to edit and import
+.PP
+.nf
+    Positions start at 1 and are what run\\-sidebar\\-move and run\\-sidebar\\-remove
+    accept, along with the button id.
+
+    To change one button, save the list, edit the file and import it back.
+
+Example:
+    $ tagoio run\\-sidebar\\-list
+    $ tagoio run\\-sidebar\\-list \\-\\-json > sidebar.json
+.fi
+.SS run\\-sidebar\\-import
+replace every TagoRUN sidebar button with the ones in a JSON file.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-file\\fR \\fI<path>\\fR
+JSON array of buttons, as run\\-sidebar\\-list \\-\\-json prints it
+.TP
+\\fB\\-y\\fR, \\fB\\-\\-yes\\fR
+skip the confirmation
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The file replaces the whole sidebar. Buttons left out of it are removed.
+
+    Each button needs text and a type: "" (disabled), dashboard, iframe, html,
+    external or wifi. Dashboard buttons need the dashboard ID in value, and the
+    dashboard must exist in this profile. iframe, html and external buttons need
+    a URL in value. platform_visibility, when set, is all, desktop or mobile.
+    Conditions are { "tag_key": "...", "tag_value": "..." } pairs.
+
+    Buttons without an id get a new one. Other fields are saved as given.
+
+    Only buttons the file adds or changes are checked. A button left exactly as
+    it is stored passes, even if it would fail the checks above, so one broken
+    button does not block editing the rest. Leave the buttons you do not change
+    exactly as run\\-sidebar\\-list printed them: a tool that reorders keys makes
+    every button count as changed.
+
+Example:
+    $ tagoio run\\-sidebar\\-list \\-\\-json > sidebar.json
+    $ tagoio run\\-sidebar\\-import \\-\\-file sidebar.json
+    $ tagoio run\\-sidebar\\-import \\-\\-file sidebar.json \\-y \\-\\-env prod
+.fi
+.SS run\\-sidebar\\-add
+add a button to the TagoRUN sidebar.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-text\\fR \\fI<text>\\fR
+label under the icon, or a dictionary key such as #APP.HOME#
+.TP
+\\fB\\-\\-type\\fR \\fI<type>\\fR
+disabled, dashboard, iframe, html, external or wifi
+.TP
+\\fB\\-\\-value\\fR \\fI<value>\\fR
+dashboard ID for dashboard, URL for iframe, html and external
+.TP
+\\fB\\-\\-color\\fR \\fI<color>\\fR
+icon color, e.g. #A6A6A6
+.TP
+\\fB\\-\\-icon\\fR \\fI<url>\\fR
+URL of the SVG icon
+.TP
+\\fB\\-\\-platform\\fR \\fI<platform>\\fR
+all, desktop or mobile (default: all)
+.TP
+\\fB\\-\\-new\\-line\\fR
+start a new line of buttons with this one
+.TP
+\\fB\\-\\-position\\fR \\fI<number>\\fR
+1\\-based position (default: last)
+.TP
+\\fB\\-k\\fR, \\fB\\-\\-tagkey\\fR \\fI[key]\\fR
+show only to users with this tag key (pairs with \\-\\-tagvalue) (default: [])
+.TP
+\\fB\\-v\\fR, \\fB\\-\\-tagvalue\\fR \\fI[value]\\fR
+tag value for the matching \\-\\-tagkey (default: [])
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    A button with tag conditions is shown to users who have at least one of the
+    tags. Without conditions every user sees it.
+
+    The wifi type needs Setup Wi\\-Fi device turned on in the Run's Mobile
+    Features tab.
+
+Example:
+    $ tagoio run\\-sidebar\\-add \\-\\-text Sensors \\-\\-type dashboard \\-\\-value 6ae33b88fbc322000c5ccbb8
+    $ tagoio run\\-sidebar\\-add \\-\\-text Docs \\-\\-type external \\-\\-value https://docs.tago.io \\-\\-position 1
+    $ tagoio run\\-sidebar\\-add \\-\\-text Admin \\-\\-type dashboard \\-\\-value 6ae33b8810a1f8000c7eee2c \\-k access \\-v admin
+.fi
+.SS run\\-sidebar\\-remove [button]
+remove a button from the TagoRUN sidebar.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-y\\fR, \\fB\\-\\-yes\\fR
+skip the confirmation
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+Example:
+    $ tagoio run\\-sidebar\\-remove 3
+    $ tagoio run\\-sidebar\\-remove UDTV_6pAxhwJXVwqKWPoe \\-y
+.fi
+.SS run\\-sidebar\\-move [button]
+move a TagoRUN sidebar button to another position.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-to\\fR \\fI<number>\\fR
+1\\-based position to move the button to
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+Example:
+    $ tagoio run\\-sidebar\\-move 5 \\-\\-to 1
+    $ tagoio run\\-sidebar\\-move UDTV_6pAxhwJXVwqKWPoe \\-\\-to 2
+.fi
+.SS run\\-email\\-template\\-list
+list the TagoRUN email templates.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-json\\fR
+return json list
+.PP
+.nf
+Example:
+    $ tagoio run\\-email\\-template\\-list
+    $ tagoio run\\-email\\-template\\-list \\-\\-json
+.fi
+.SS run\\-email\\-template\\-info [key]
+show the subject and body of a TagoRUN email template.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-body\\fR
+print only the body, ready to save to a file
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The body can be Markdown or HTML. The default templates use Markdown.
+
+Example:
+    $ tagoio run\\-email\\-template\\-info password_recover
+    $ tagoio run\\-email\\-template\\-info password_recover \\-\\-body > password_recover.md
+.fi
+.SS run\\-email\\-template\\-edit [key]
+change the subject or body of a TagoRUN email template, or create one.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-subject\\fR \\fI<subject>\\fR
+new subject
+.TP
+\\fB\\-\\-file\\fR \\fI<path>\\fR
+file with the new body
+.TP
+\\fB\\-\\-create\\fR
+create a template with a new key (needs \\-\\-subject and \\-\\-file)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    Without \\-\\-create the key must already exist, so a typo in the key fails
+    with the list of existing templates instead of adding an unused one.
+
+    Templates you create can be used by key from an Analysis, through the
+    email service's template option, or when creating a TagoRUN user.
+
+    Variables such as $name$ in the subject or body are replaced when the email
+    is sent.
+
+Example:
+    $ tagoio run\\-email\\-template\\-info password_recover \\-\\-body > password_recover.md
+    $ tagoio run\\-email\\-template\\-edit password_recover \\-\\-file password_recover.md
+    $ tagoio run\\-email\\-template\\-edit password_recover \\-\\-subject "Reset your password"
+    $ tagoio run\\-email\\-template\\-edit battery_alert \\-\\-create \\-\\-subject "Low battery" \\-\\-file battery.md
+.fi
+.SS run\\-email\\-template\\-delete [key]
+delete a TagoRUN email template.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-y\\fR, \\fB\\-\\-yes\\fR
+skip the confirmation
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+Example:
+    $ tagoio run\\-email\\-template\\-delete battery_alert
+    $ tagoio run\\-email\\-template\\-delete battery_alert \\-y
+.fi
+.SS run\\-email\\-template\\-test [key]
+send a test email from a TagoRUN email template to your account email.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-subject\\fR \\fI<subject>\\fR
+subject to send instead of the saved one
+.TP
+\\fB\\-\\-file\\fR \\fI<path>\\fR
+file to send instead of the saved body
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The test goes to the email of the TagoIO account that owns the profile.
+    Variables are filled with sample values: $name$, for example, arrives as
+    "John Doe".
+
+    Pass \\-\\-file to try a draft before saving it with run\\-email\\-template\\-edit.
+
+Example:
+    $ tagoio run\\-email\\-template\\-test password_recover
+    $ tagoio run\\-email\\-template\\-test password_recover \\-\\-file draft.md
+    $ tagoio run\\-email\\-template\\-test \\-\\-subject "Hello" \\-\\-file draft.md
+.fi
 .SS app\\-export
 export application from one profile to another
 .TP

@@ -1,0 +1,141 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import { makeEnvironmentConfig } from "../../test-utils/mock-config.js";
+import { makeAccount } from "../../test-utils/mock-sdk.js";
+
+const getEnvironmentConfigMock = vi.fn();
+const errorHandlerMock = vi.fn((str: unknown) => {
+  throw new Error(String(str));
+});
+const errorHandlerJSONMock = vi.fn((message: string, code?: string) => {
+  throw new Error(`json:${code}:${message}`);
+});
+
+let resourcesInstance: ReturnType<typeof makeAccount>;
+
+vi.mock("@tago-io/sdk", () => ({
+  Resources: function Resources() {
+    return resourcesInstance;
+  },
+}));
+vi.mock("../../lib/config-file.js", () => ({ getEnvironmentConfig: getEnvironmentConfigMock }));
+vi.mock("../../lib/messages.js", () => ({
+  errorHandler: errorHandlerMock,
+  errorHandlerJSON: errorHandlerJSONMock,
+  successMSG: vi.fn(),
+  infoMSG: vi.fn(),
+  writeStatus: vi.fn(),
+}));
+
+const DASHBOARD_ID = "6ae33b8810a1f8000c7eee2c";
+const CURRENT = [
+  { id: "a1", text: "Home", type: "wifi" },
+  { id: "b2", text: "Users", type: "wifi" },
+];
+
+function savedButtons() {
+  return resourcesInstance.run.edit.mock.calls[0][0].sidebar_buttons;
+}
+
+describe("runSidebarAdd", () => {
+  beforeEach(() => {
+    resourcesInstance = makeAccount();
+    getEnvironmentConfigMock.mockReset().mockReturnValue(makeEnvironmentConfig());
+    resourcesInstance.run.info.mockResolvedValue({ sidebar_buttons: structuredClone(CURRENT) });
+    resourcesInstance.run.edit.mockResolvedValue("TagoIO Run Successfully Updated");
+    resourcesInstance.dashboards.info.mockResolvedValue({ id: DASHBOARD_ID });
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("--text and --type are required", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+
+    await expect(runSidebarAdd({ type: "wifi" })).rejects.toThrow(/missing_input: .*--text/);
+    await expect(runSidebarAdd({ text: "Home" })).rejects.toThrow(/missing_input: .*--type/);
+  });
+
+  test("appends a button with the Admin's defaults and a new id", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+    await runSidebarAdd({ text: "Sensors", type: "dashboard", value: DASHBOARD_ID });
+
+    const buttons = savedButtons();
+    expect(buttons).toHaveLength(3);
+    expect(buttons[2]).toEqual({
+      id: expect.stringMatching(/^[A-Za-z0-9_-]{21}$/),
+      text: "Sensors",
+      type: "dashboard",
+      value: DASHBOARD_ID,
+      width: "third",
+      isInNewLine: false,
+      platform_visibility: "all",
+    });
+  });
+
+  test("--position 1 puts the button first", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+    await runSidebarAdd({ text: "Docs", type: "external", value: "https://docs.tago.io", position: "1" });
+
+    expect(savedButtons().map((button: { text: string }) => button.text)).toEqual(["Docs", "Home", "Users"]);
+  });
+
+  test.each(["0", "4", "1.5", "first"])("--position %s is refused", async (position) => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+
+    await expect(runSidebarAdd({ text: "Wi-Fi", type: "wifi", position })).rejects.toThrow(/invalid_position: .*from 1 to 3/);
+    expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+  });
+
+  test("--type disabled is stored as an empty string", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+    await runSidebarAdd({ text: "Soon", type: "disabled" });
+
+    expect(savedButtons()[2].type).toBe("");
+  });
+
+  test("an unknown --type or --platform is refused before any API call", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+
+    await expect(runSidebarAdd({ text: "x", type: "url", value: "https://tago.io" })).rejects.toThrow(
+      /invalid_button: --type "url" is not one of: disabled, dashboard/,
+    );
+    await expect(runSidebarAdd({ text: "x", type: "wifi", platform: "tablet" })).rejects.toThrow(/platform_visibility "tablet"/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
+  });
+
+  test("-k/-v pairs become visibility conditions", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+    await runSidebarAdd({ text: "Admin", type: "wifi", tagkey: ["access", "access"], tagvalue: ["admin", "org_admin"] });
+
+    expect(savedButtons()[2].conditions).toEqual([
+      { tag_key: "access", tag_value: "admin" },
+      { tag_key: "access", tag_value: "org_admin" },
+    ]);
+  });
+
+  test("optional flags map to the stored field names", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+    await runSidebarAdd({
+      text: "Map",
+      type: "iframe",
+      value: "https://tago.io",
+      color: "#A6A6A6",
+      icon: "https://svg/x.svg",
+      platform: "mobile",
+      newLine: true,
+    });
+
+    expect(savedButtons()[2]).toMatchObject({ color: "#A6A6A6", iconUrl: "https://svg/x.svg", platform_visibility: "mobile", isInNewLine: true });
+  });
+
+  test("a dashboard that cannot be read is refused", async () => {
+    resourcesInstance.dashboards.info.mockRejectedValue(new Error("Dashboard not found"));
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+
+    await expect(runSidebarAdd({ text: "Sensors", type: "dashboard", value: DASHBOARD_ID })).rejects.toThrow(/Dashboard not found/);
+    expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+  });
+});
