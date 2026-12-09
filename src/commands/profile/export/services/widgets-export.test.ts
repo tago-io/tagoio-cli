@@ -336,6 +336,7 @@ describe("widgets-export", () => {
       id: "target-iframe",
       type: "iframe",
       display: { header_buttons: [{ trigger: "widget", widget: "stale-form" }], url: "target-url" },
+      analysis_run: "target-analysis",
     });
     const widgetEditMock = vi.fn().mockResolvedValue("target-iframe");
     const dashboardEditMock = vi.fn().mockResolvedValue(undefined);
@@ -366,9 +367,11 @@ describe("widgets-export", () => {
     expect(keptInfoMock).toHaveBeenCalledWith("dash-target", "target-iframe");
     // The source header buttons go through the replacer with the freshly created form ID.
     expect(replaceObjMock).toHaveBeenCalledWith([{ trigger: "widget", widget: "w-form" }], expect.objectContaining({ "w-form": "w-form-new" }));
-    // The kept widget keeps its own config (url) and only the header buttons are replaced.
+    // The kept widget keeps its own config (url, analysis) and only the header buttons are replaced.
+    // The widget PUT clears analysis_run when the body omits it, so it is sent back.
     expect(widgetEditMock).toHaveBeenCalledWith("dash-target", "target-iframe", {
       display: { url: "target-url", header_buttons: [{ trigger: "widget", widget: "w-form" }] },
+      analysis_run: "target-analysis",
     });
   });
 

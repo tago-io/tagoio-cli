@@ -75,11 +75,12 @@ describe("deviceEdit", () => {
     expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", expect.objectContaining({ active: false }));
   });
 
-  test("--active and --inactive together errors with conflicting_flags, no SDK call", async () => {
+  test("--active and --inactive together errors with conflicting_flags before the picker or any request", async () => {
     const { deviceEdit } = await import("./device-edit.js");
-    await expect(deviceEdit("dev-1", { active: true, inactive: true, json: true } as never)).rejects.toThrow();
+    await expect(deviceEdit(undefined, { active: true, inactive: true, json: true } as never)).rejects.toThrow();
 
     expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.any(String), "conflicting_flags");
+    expect(pickDeviceIDMock).not.toHaveBeenCalled();
     expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
   });
 
@@ -115,6 +116,103 @@ describe("deviceEdit", () => {
       ]),
     );
     expect(sentTags).toHaveLength(3);
+  });
+
+  test("--mutable-regex on a hybrid device sends mutable_variable_regex", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "hybrid" });
+    resourcesInstance.devices.edit.mockResolvedValue("ok");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-1", { mutableRegex: "^calc_" } as never);
+
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", { mutable_variable_regex: "^calc_" });
+  });
+
+  test("--mutable-regex on a non-hybrid device errors with invalid_flag, no edit", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "mutable" });
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-1", { mutableRegex: "x", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("is mutable"), "invalid_flag");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
+  test("--mutable-regex with --merge-tags reads the device once", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "hybrid", tags: [{ key: "site", value: "hq" }] });
+    resourcesInstance.devices.edit.mockResolvedValue("ok");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-1", { mutableRegex: "^calc_", tagkey: ["zone"], tagvalue: ["a"], mergeTags: true } as never);
+
+    expect(resourcesInstance.devices.info).toHaveBeenCalledOnce();
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", {
+      mutable_variable_regex: "^calc_",
+      tags: [
+        { key: "site", value: "hq" },
+        { key: "zone", value: "a" },
+      ],
+    });
+  });
+
+  test("an empty --mutable-regex errors with missing_mutable_regex before the picker or any request", async () => {
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit(undefined, { mutableRegex: "", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("non-empty"), "missing_mutable_regex");
+    expect(pickDeviceIDMock).not.toHaveBeenCalled();
+    expect(resourcesInstance.devices.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
+  test("--chunk-retention on a mutable device errors with invalid_flag, no edit", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "mutable" });
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-1", { chunkRetention: 5, json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("is mutable"), "invalid_flag");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
+  test.each(["immutable", "hybrid"])("--chunk-retention within the period range on a %s device is sent", async (type) => {
+    resourcesInstance.devices.info.mockResolvedValue({ type, chunk_period: "week" });
+    resourcesInstance.devices.edit.mockResolvedValue("ok");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-1", { chunkRetention: 26 } as never);
+
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-1", { chunk_retention: 26 });
+  });
+
+  test("--chunk-retention above the device's period range errors with invalid_chunk_retention, no edit", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ type: "immutable", chunk_period: "week" });
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-1", { chunkRetention: 27, json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("week"), "invalid_chunk_retention");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
+  test("--merge-tags lookup failure errors with not_found, no edit", async () => {
+    resourcesInstance.devices.info.mockRejectedValue(new Error("Device can't be found"));
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-x", { tagkey: ["zone"], tagvalue: ["a"], mergeTags: true, json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("dev-x"), "not_found");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
+  test("device lookup failure errors with not_found, no edit", async () => {
+    resourcesInstance.devices.info.mockRejectedValue(new Error("Device not found"));
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-x", { mutableRegex: "x", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("dev-x"), "not_found");
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
   });
 
   test("--json emits {id, updated:true}", async () => {

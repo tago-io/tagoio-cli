@@ -74,7 +74,7 @@ List of commands of the CLI
 | an-ls, analysis-list | get the list of analyses. |
 | an-nf, analysis-info [ID] | get information about an analysis. |
 | an-crt, analysis-create [name] | create a new analysis. |
-| an-ed, analysis-edit [ID] | edit an analysis: rename it, change its runtime, variables, state, endpoint or tags. |
+| an-ed, analysis-edit [ID] | edit an analysis: rename it, change its runtime, timeout, variables, state, endpoint or tags. |
 | an-dlt, analysis-delete [ID] | permanently delete an analysis. |
 | deploy, analysis-deploy [name] | deploy your analysis to TagoIO |
 | run, analysis-run [name] | run your TagoIO analysis from your machine. |
@@ -103,7 +103,7 @@ List of commands of the CLI
 | **Devices** | |
 | dv-crt, device-create [name] | create a new device. |
 | dv-dlt, device-delete [ID/Token] | permanently delete a device and all its data. |
-| dv-ed, device-edit [ID/Token] | edit a device's name, tags, status, network/connector, or retention. |
+| dv-ed, device-edit [ID/Token] | edit a device's name, tags, status, network/connector, retention, or hybrid regex. |
 | dv-tkn, device-token [ID/Token] | manage device tokens: create, delete, or list. |
 | dv-prm, device-param [ID/Token] | manage device configuration parameters: set, delete, or list. |
 | inspect, device-inspector [ID/Token] | connect to your Device Live Inspector |

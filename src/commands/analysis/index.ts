@@ -147,13 +147,14 @@ Example:
   program
     .command("analysis-edit")
     .alias("an-ed")
-    .description("edit an analysis: rename it, change its runtime, variables, state, endpoint or tags.")
+    .description("edit an analysis: rename it, change its runtime, timeout, variables, state, endpoint or tags.")
     .argument("[ID]", "ID of your analysis")
     .option("--env, --environment [environment]", "environment from config.js")
     .option("--name <name>", "new name")
     .option("--description <description>", 'what the analysis does; pass "" to clear it')
     .option("--runtime <runtime>", "re-uploads the script under a new runtime; see the note below")
     .option("--run-on <location>", "tago or external")
+    .option("--timeout <ms>", "how long each run may take, in milliseconds (30000 to 840000)")
     .option("--activate", "mark the analysis active")
     .option("--deactivate", "mark the analysis inactive")
     .option("--var <KEY=VALUE>", "environment variable to set (repeatable, replaces the set)", cmdRepeatableValue, [])
@@ -187,6 +188,10 @@ Example:
 
     Use 'analysis-mode' to change run_on across many analyses at once.
 
+    --timeout takes milliseconds: 300000 is 5 minutes. The API accepts 30000
+    (30 seconds) to 840000 (14 minutes) and refuses anything outside that.
+    Read the current value with 'analysis-info <id> --raw'.
+
     The Endpoint flags change only what they name: --endpoint-access alone keeps
     the Endpoint on or off as it was. Endpoints run on Luau only, and switching
     the analysis to another runtime turns its Endpoint off. With public access,
@@ -197,6 +202,7 @@ Example:
 Example:
     $ tagoio analysis-edit 62151835435d540010b768c4 --name "Renamed"
     $ tagoio analysis-edit 62151835435d540010b768c4 --deactivate
+    $ tagoio analysis-edit 62151835435d540010b768c4 --timeout 300000
     $ tagoio analysis-edit 62151835435d540010b768c4 --runtime python-rt2025
     $ tagoio analysis-edit 62151835435d540010b768c4 --var A=1 --var B=2
     $ tagoio analysis-edit 62151835435d540010b768c4 -k env -v prod --merge-tags

@@ -73,7 +73,8 @@ const _buildReplacer = (export_holder: IExportHolder, widgetIDMappings: { [key: 
 /**
  * A kept iframe still carries the header buttons from the previous export, pointing at target
  * widgets that were just deleted and recreated under new IDs. The source iframe holds the intended
- * wiring, so its header buttons are remapped and written over the kept widget's display.
+ * wiring, so its header buttons are remapped and written over the kept widget's display. The
+ * widget PUT clears `analysis_run` when the body omits it, so the kept widget's own one is sent back.
  */
 async function _syncKeptHeaderButtons(importAccount: Account, targetID: string, sourceIframes: WidgetInfo[], replacer: { [key: string]: string }) {
   for (const source of sourceIframes) {
@@ -89,7 +90,7 @@ async function _syncKeptHeaderButtons(importAccount: Account, targetID: string, 
     }
 
     const display = { ...kept.display, header_buttons: replaceObj(headerButtons, replacer) };
-    await importAccount.dashboards.widgets.edit(targetID, keptID, { display }).catch((error) => {
+    await importAccount.dashboards.widgets.edit(targetID, keptID, { display, analysis_run: kept.analysis_run }).catch((error) => {
       throw `Error on header buttons of widget ${keptID} in import account: ${error}`;
     });
     await new Promise((resolve) => setTimeout(resolve, 500)); // ? Prevent RPM limit issues

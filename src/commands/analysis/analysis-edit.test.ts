@@ -177,6 +177,27 @@ describe("analysisEdit", () => {
     expect(resourcesInstance.analysis.edit).not.toHaveBeenCalled();
   });
 
+  test("--timeout sends the value as a number of milliseconds", async () => {
+    const { analysisEdit } = await import("./analysis-edit.js");
+    await analysisEdit("ana1", { timeout: "300000", var: [], tagkey: [], tagvalue: [] } as never);
+
+    expect(resourcesInstance.analysis.edit.mock.calls[0][1]).toEqual({ timeout: 300000 });
+  });
+
+  test.each(["30000.5", "5m", "-1", ""])("--timeout %j fails offline with invalid_timeout", async (timeout) => {
+    const { analysisEdit } = await import("./analysis-edit.js");
+    await expect(analysisEdit("ana1", { timeout, var: [], tagkey: [], tagvalue: [] } as never)).rejects.toThrow(/invalid_timeout/);
+
+    expect(resourcesInstance.analysis.edit).not.toHaveBeenCalled();
+  });
+
+  test("a whole --timeout outside the API range passes the local check, for the API to judge", async () => {
+    const { analysisEdit } = await import("./analysis-edit.js");
+    await analysisEdit("ana1", { timeout: "900000", var: [], tagkey: [], tagvalue: [] } as never);
+
+    expect(resourcesInstance.analysis.edit).toHaveBeenCalledWith("ana1", { timeout: 900000 });
+  });
+
   test("a malformed --var fails offline", async () => {
     const { analysisEdit } = await import("./analysis-edit.js");
     await expect(analysisEdit("ana1", { var: ["NOEQUALS"], tagkey: [], tagvalue: [] } as never)).rejects.toThrow(/invalid_variable/);

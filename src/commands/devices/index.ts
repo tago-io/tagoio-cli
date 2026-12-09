@@ -15,8 +15,10 @@ import { inspectorConnection } from "./device-live-inspector.js";
 import { deviceParam } from "./device-param.js";
 import { deviceToken } from "./device-token.js";
 
-function handleNumber(value: any, _previous: any) {
-  if (Number.isNaN(Number(value))) {
+function handleNumber(value: string, _previous: unknown) {
+  // `Number("")` is 0, so an empty value would pass as a number: for
+  // --chunk-retention, 0 deletes every chunk when the next period starts.
+  if (value.trim() === "" || Number.isNaN(Number(value))) {
     throw `${value} is not a number`;
   }
   return Number(value);
@@ -31,13 +33,18 @@ function deviceCommands(program: Command) {
     .description("create a new device.")
     .argument("[name]", "name of the device")
     .option("--env, --environment [environment]", "environment from config.js")
-    .option("--type <type>", "storage type: mutable or immutable (default: mutable)")
+    .option("--type <type>", "storage type: mutable, immutable or hybrid (default: mutable)")
     .option("--network <id>", "network ID")
     .option("--connector <id>", "connector ID")
     .option("--serie <serial>", "serial number (EUI / MQTT client id / IMEI)")
     .option("--description <text>", "device description")
-    .option("--chunk-period <period>", "day|week|month|quarter (required for immutable)")
-    .option("--chunk-retention <number>", "chunks to retain; max by period: day 31, week 26, month/quarter 36 (required for immutable)", handleNumber)
+    .option("--chunk-period <period>", "day|week|month|quarter (immutable and hybrid only, and required there)")
+    .option(
+      "--chunk-retention <number>",
+      "chunks to retain; max by period: day 31, week 26, month/quarter 36 (immutable and hybrid only, and required there)",
+      handleNumber,
+    )
+    .option("--mutable-regex <regex>", "variables matching this regex go to the mutable side (required for hybrid)")
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
     .option("--inactive", "create the device inactive (default: active)")
@@ -47,10 +54,16 @@ function deviceCommands(program: Command) {
     .addHelpText(
       "after",
       `
+    A hybrid device keeps immutable telemetry and editable variables in one
+    device. Each variable whose name matches --mutable-regex goes to the
+    mutable side; every other variable is stored as immutable telemetry. The
+    regex matches anywhere in the name, so anchor it with ^ or $ to be exact.
+    It can only be changed later while the device has no data.
 
 Example:
     $ tagoio device-create "Sensor A" --network 62336c32ab6e0d0012e06c04 --connector 62333bd36977fc001a2990c8
     $ tagoio device-create "Logger" --type immutable --network <id> --connector <id> --chunk-period month --chunk-retention 3
+    $ tagoio device-create "Meter" --type hybrid --network <id> --connector <id> --chunk-period month --chunk-retention 12 --mutable-regex "^calc_"
        `,
     );
 
@@ -77,7 +90,7 @@ Example:
   program
     .command("device-edit")
     .alias("dv-ed")
-    .description("edit a device's name, tags, status, network/connector, or retention.")
+    .description("edit a device's name, tags, status, network/connector, retention, or hybrid regex.")
     .argument("[ID/Token]", "ID/Token of your device")
     .option("--env, --environment [environment]", "environment from config.js")
     .option("-n, --name <name>", "new device name")
@@ -86,7 +99,12 @@ Example:
     .option("--inactive", "set the device inactive")
     .option("--network <id>", "network ID")
     .option("--connector <id>", "connector ID")
-    .option("--chunk-retention <number>", "chunks to retain; max by period: day 31, week 26, month/quarter 36", handleNumber)
+    .option(
+      "--chunk-retention <number>",
+      "chunks to retain; max by period: day 31, week 26, month/quarter 36 (immutable and hybrid devices only)",
+      handleNumber,
+    )
+    .option("--mutable-regex <regex>", "regex for variables kept on the mutable side (hybrid devices only, and only while the device has no data)")
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
     .option("--merge-tags", "merge given tags into existing ones (default: replace the tag set)")
@@ -100,6 +118,7 @@ Example:
 Example:
     $ tagoio device-edit 62151835435d540010b768c4 --name "New Name"
     $ tagoio device-edit 62151835435d540010b768c4 -k type -v sensor --merge-tags
+    $ tagoio device-edit 62151835435d540010b768c4 --mutable-regex "^status$"
        `,
     );
 
@@ -323,4 +342,4 @@ Example:
     );
 }
 
-export { deviceCommands };
+export { deviceCommands, handleNumber };

@@ -1,8 +1,9 @@
-import { Resources, type DeviceEditInfo, type TagsObj } from "@tago-io/sdk";
+import { Resources, type DeviceEditInfo, type DeviceInfo, type TagsObj } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
 import { pickDeviceIDFromTagoIO } from "../../prompt/pick-device-id-from-tagoio.js";
+import { MISSING_REGEX_CODE, MISSING_REGEX_MESSAGE, assertRetentionInRange, usesChunks } from "./device-create.js";
 
 interface IOptions {
   environment?: string;
@@ -13,6 +14,7 @@ interface IOptions {
   network?: string;
   connector?: string;
   chunkRetention?: number;
+  mutableRegex?: string;
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
@@ -64,12 +66,77 @@ async function applyDeviceEdit(resources: Resources, id: string, patch: DeviceEd
   successMSG(`Device ${id} updated.`);
 }
 
+/**
+ * @description Checks that need no request, so a bad flag fails before the
+ * device picker lists devices. An empty regex counts as missing, the same rule
+ * device-create applies.
+ */
+function assertLocalFlags(options: IOptions) {
+  const useJSON = Boolean(options.json);
+
+  if (options.active && options.inactive) {
+    failWith("Conflicting flags: pass only one of --active or --inactive.", "conflicting_flags", useJSON);
+  }
+
+  if (options.mutableRegex === "") {
+    failWith(MISSING_REGEX_MESSAGE, MISSING_REGEX_CODE, useJSON);
+  }
+}
+
+/**
+ * @description Probed against a live profile: the API answers success and
+ * drops --mutable-regex on a device that is not hybrid, and --chunk-retention
+ * on a mutable one, so the device type is checked here. It also accepts any
+ * retention up to 36 whatever the chunk period, so the documented range for
+ * the device's period is checked as device-create does. A hybrid device that
+ * has data needs no check: the API refuses a regex change and says why.
+ */
+function assertFlagsFitDevice(id: string, info: DeviceInfo | undefined, options: IOptions) {
+  const useJSON = Boolean(options.json);
+  const type = info?.type;
+
+  if (options.mutableRegex !== undefined && type !== "hybrid") {
+    failWith(`Device ${id} is ${type}; --mutable-regex applies only to hybrid devices.`, "invalid_flag", useJSON);
+  }
+
+  if (options.chunkRetention === undefined) {
+    return;
+  }
+
+  // usesChunks is the rule shared with device-create; the "mutable" test only
+  // narrows `info` so TypeScript sees its chunk_period.
+  if (!info || !usesChunks(type) || info.type === "mutable") {
+    failWith(`Device ${id} is ${type}; --chunk-retention applies only to immutable and hybrid devices.`, "invalid_flag", useJSON);
+  }
+
+  assertRetentionInRange(info.chunk_period, options.chunkRetention, useJSON);
+}
+
+/**
+ * @description Reads the device only when a flag needs it: --mutable-regex
+ * and --chunk-retention to check the type, and --merge-tags to keep the
+ * existing tags. One read serves all three.
+ */
+async function readDeviceIfNeeded(resources: Resources, id: string, options: IOptions): Promise<DeviceInfo | undefined> {
+  const needsType = options.mutableRegex !== undefined || options.chunkRetention !== undefined;
+  const needsInfo = needsType || (Boolean(options.tagkey?.length) && options.mergeTags);
+  if (!needsInfo) {
+    return undefined;
+  }
+
+  return resources.devices.info(id).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    failWith(`Device ${id} not found: ${message}`, "not_found", Boolean(options.json));
+  });
+}
+
 async function deviceEdit(idArg: string | undefined, options: IOptions) {
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", Boolean(options.json));
   }
 
+  assertLocalFlags(options);
   const resources = new Resources({ token: config.profileToken, region: config.profileRegion });
 
   let id = idArg;
@@ -88,9 +155,6 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
   if (options.description !== undefined) {
     patch.description = options.description;
   }
-  if (options.active && options.inactive) {
-    failWith("Conflicting flags: pass only one of --active or --inactive.", "conflicting_flags", Boolean(options.json));
-  }
   if (options.active || options.inactive) {
     patch.active = Boolean(options.active);
   }
@@ -104,10 +168,16 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
     patch.chunk_retention = options.chunkRetention;
   }
 
+  const info = await readDeviceIfNeeded(resources, id, options);
+  assertFlagsFitDevice(id, info, options);
+
+  if (options.mutableRegex !== undefined) {
+    patch.mutable_variable_regex = options.mutableRegex;
+  }
+
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
     if (options.mergeTags) {
-      const info = await resources.devices.info(id);
       patch.tags = mergeTags(info?.tags ?? [], incoming);
     } else {
       patch.tags = incoming;
