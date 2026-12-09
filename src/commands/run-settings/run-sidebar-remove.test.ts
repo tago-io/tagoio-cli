@@ -95,6 +95,49 @@ describe("runSidebarRemove", () => {
     expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
   });
 
+  /** A button added in Admin while the prompt was open must survive. */
+  test("reads the sidebar again after the confirmation and removes by id", async () => {
+    const addedMeanwhile = { id: "z9", text: "Added in Admin", type: "wifi" };
+    resourcesInstance.run.info
+      .mockResolvedValueOnce({ sidebar_buttons: structuredClone(CURRENT) })
+      .mockResolvedValueOnce({ sidebar_buttons: [addedMeanwhile, ...structuredClone(CURRENT)] });
+    prompts.inject([true]);
+    const { runSidebarRemove } = await import("./run-sidebar-remove.js");
+    await runSidebarRemove("1", {});
+
+    expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ sidebar_buttons: [addedMeanwhile, CURRENT[1], CURRENT[2]] });
+  });
+
+  /** A legacy button has no id; a position read again could point at another button. */
+  test("a confirmed button without an id is found by content, not by position", async () => {
+    const addedMeanwhile = { id: "z9", text: "Added in Admin", type: "wifi" };
+    resourcesInstance.run.info
+      .mockResolvedValueOnce({ sidebar_buttons: structuredClone(CURRENT) })
+      .mockResolvedValueOnce({ sidebar_buttons: [addedMeanwhile, ...structuredClone(CURRENT)] });
+    prompts.inject([true]);
+    const { runSidebarRemove } = await import("./run-sidebar-remove.js");
+    await runSidebarRemove("3", {});
+
+    expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ sidebar_buttons: [addedMeanwhile, CURRENT[0], CURRENT[1]] });
+  });
+
+  test("a button changed while the prompt was open is not removed", async () => {
+    resourcesInstance.run.info
+      .mockResolvedValueOnce({ sidebar_buttons: structuredClone(CURRENT) })
+      .mockResolvedValueOnce({ sidebar_buttons: [{ ...CURRENT[0], text: "Renamed" }, CURRENT[1], CURRENT[2]] });
+    prompts.inject([true]);
+    const { runSidebarRemove } = await import("./run-sidebar-remove.js");
+
+    await expect(runSidebarRemove("a1", {})).rejects.toThrow(/conflict: .*changed while the prompt was open/);
+    expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+  });
+
+  test("--json without -y refuses to prompt", async () => {
+    const { runSidebarRemove } = await import("./run-sidebar-remove.js");
+
+    await expect(runSidebarRemove("a1", { json: true })).rejects.toThrow(/^json:confirmation_required/);
+  });
+
   test("the confirmation names the position and text", async () => {
     const { buildRemoveMessage } = await import("./run-sidebar-remove.js");
 

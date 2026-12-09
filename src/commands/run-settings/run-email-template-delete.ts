@@ -12,7 +12,7 @@ function buildDeleteMessage(key: string): string {
   return `Delete email template "${key}"? To keep a copy with its subject, run "tagoio run-email-template-info ${key} --json > ${key}.json" first.`;
 }
 
-async function runEmailTemplateDelete(keyArg: string | undefined, options: IOptions) {
+async function runEmailTemplateDelete(keyArg: string | undefined, options: IOptions): Promise<void> {
   const key = requireInput(keyArg, "key", options.json);
   const resources = connectProfile(options);
   const templates = await loadTemplates(resources, options.json);
@@ -21,7 +21,11 @@ async function runEmailTemplateDelete(keyArg: string | undefined, options: IOpti
   if (!(await confirmChange(buildDeleteMessage(key), options))) {
     return;
   }
-  const { [key]: _deleted, ...remaining } = templates;
+  // Read again: the API replaces every template, so the copy read before the
+  // prompt would undo any change made in Admin while the prompt was open.
+  const fresh = await loadTemplates(resources, options.json);
+  requireTemplate(fresh, key, options.json);
+  const { [key]: _deleted, ...remaining } = fresh;
   await saveTemplates(resources, remaining, options.json);
 
   if (options.json) {

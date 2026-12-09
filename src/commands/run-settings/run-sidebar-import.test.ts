@@ -186,6 +186,34 @@ describe("runSidebarImport", () => {
     expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
   });
 
+  /** Both copies match a stored button, so only the duplicate check catches them. */
+  test("an unchanged button pasted twice is refused", async () => {
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await expect(runSidebarImport({ file: writeButtons([...CURRENT, CURRENT[0]]), yes: true })).rejects.toThrow(/a1 is used by more than one/);
+    expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+  });
+
+  test("--json without -y refuses to prompt", async () => {
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await expect(runSidebarImport({ file: writeButtons(CURRENT), json: true })).rejects.toThrow(/^json:confirmation_required/);
+    expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+  });
+
+  test("a new button reusing an id that is already duplicated is refused", async () => {
+    const stored = [
+      { id: "dup", text: "A", type: "wifi" },
+      { id: "dup", text: "B", type: "wifi" },
+    ];
+    resourcesInstance.run.info.mockResolvedValue({ sidebar_buttons: stored });
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await expect(runSidebarImport({ file: writeButtons([...stored, { id: "dup", text: "C", type: "wifi" }]), yes: true })).rejects.toThrow(
+      /dup is used by more than one/,
+    );
+  });
+
   test("a new button reusing a stored id is refused", async () => {
     const { runSidebarImport } = await import("./run-sidebar-import.js");
 

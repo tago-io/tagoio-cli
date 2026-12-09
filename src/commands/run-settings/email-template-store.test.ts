@@ -80,6 +80,12 @@ describe("email template store", () => {
     expect(() => requireTemplate({}, "toString")).toThrow(/not_found: .*Existing templates: none/);
   });
 
+  test("readBodyFile refuses a directory instead of crashing", async () => {
+    const { readBodyFile } = await import("./email-template-store.js");
+
+    expect(() => readBodyFile(directory)).toThrow(/file_not_found: Not a file/);
+  });
+
   test("readBodyFile returns the file unchanged", async () => {
     const { readBodyFile } = await import("./email-template-store.js");
 

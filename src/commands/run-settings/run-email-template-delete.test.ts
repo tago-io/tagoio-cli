@@ -69,6 +69,19 @@ describe("runEmailTemplateDelete", () => {
     expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
   });
 
+  /** A template edited in Admin while the prompt was open must keep that edit. */
+  test("reads the templates again after the confirmation", async () => {
+    const editedMeanwhile = { ...TEMPLATES, welcome_actived: { subject: "Edited in Admin", value: "<p>new</p>" } };
+    resourcesInstance.run.info
+      .mockResolvedValueOnce({ email_templates: structuredClone(TEMPLATES) })
+      .mockResolvedValueOnce({ email_templates: structuredClone(editedMeanwhile) });
+    prompts.inject([true]);
+    const { runEmailTemplateDelete } = await import("./run-email-template-delete.js");
+    await runEmailTemplateDelete("password_recover", {});
+
+    expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ email_templates: { welcome_actived: editedMeanwhile.welcome_actived } });
+  });
+
   test("an unknown key fails before the confirmation", async () => {
     const { runEmailTemplateDelete } = await import("./run-email-template-delete.js");
 

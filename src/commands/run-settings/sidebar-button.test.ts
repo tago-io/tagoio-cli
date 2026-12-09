@@ -115,7 +115,9 @@ describe("validateSidebarButtons", () => {
     const { validateSidebarButtons } = await import("./sidebar-button.js");
     const stored = { id: "x", type: "url" };
 
-    expect(validateSidebarButtons([stored, button()], false, (item) => item === stored)).toHaveLength(2);
+    const storedSidebar = { isUnchanged: (item: unknown) => item === stored, idCounts: new Map<string, number>() };
+
+    expect(validateSidebarButtons([stored, button()], false, storedSidebar)).toHaveLength(2);
   });
 
   test("a button without text is named as such", async () => {
@@ -169,6 +171,12 @@ describe("resolveButtonIndex", () => {
 
     expect(() => resolveButtonIndex(buttons, "4")).toThrow(/not_found: .*from 1 to 3/);
     expect(() => resolveButtonIndex(buttons, "zzz")).toThrow(/not_found/);
+  });
+
+  test.each(["0x2", "2e0", " 2 ", ""])("does not read %j as a position", async (reference) => {
+    const { resolveButtonIndex } = await import("./sidebar-button.js");
+
+    expect(() => resolveButtonIndex(buttons, reference)).toThrow(/not_found/);
   });
 });
 

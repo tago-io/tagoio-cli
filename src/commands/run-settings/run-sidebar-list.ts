@@ -51,7 +51,7 @@ function printTable(rows: string[][]) {
   }
 }
 
-async function runSidebarList(options: IOptions) {
+async function runSidebarList(options: IOptions): Promise<void> {
   const resources = connectProfile(options);
   const buttons = await loadSidebar(resources, options.json);
 

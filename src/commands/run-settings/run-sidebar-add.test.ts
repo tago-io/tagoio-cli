@@ -102,7 +102,9 @@ describe("runSidebarAdd", () => {
     await expect(runSidebarAdd({ text: "x", type: "url", value: "https://tago.io" })).rejects.toThrow(
       /invalid_button: --type "url" is not one of: disabled, dashboard/,
     );
-    await expect(runSidebarAdd({ text: "x", type: "wifi", platform: "tablet" })).rejects.toThrow(/platform_visibility "tablet"/);
+    await expect(runSidebarAdd({ text: "x", type: "wifi", platform: "tablet" })).rejects.toThrow(
+      /invalid_button: --platform "tablet" is not one of: all, desktop, mobile/,
+    );
     expect(resourcesInstance.run.info).not.toHaveBeenCalled();
   });
 
@@ -114,6 +116,13 @@ describe("runSidebarAdd", () => {
       { tag_key: "access", tag_value: "admin" },
       { tag_key: "access", tag_value: "org_admin" },
     ]);
+  });
+
+  test("-k and -v counts must match", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+
+    await expect(runSidebarAdd({ text: "A", type: "wifi", tagkey: ["access", "role"], tagvalue: ["admin"] })).rejects.toThrow(/invalid_condition/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
   });
 
   test("optional flags map to the stored field names", async () => {

@@ -86,8 +86,8 @@ Example:
     .option("--platform <platform>", "all, desktop or mobile (default: all)")
     .option("--new-line", "start a new line of buttons with this one")
     .option("--position <number>", "1-based position (default: last)")
-    .option("-k, --tagkey [key]", "show only to users with this tag key (pairs with --tagvalue)", cmdRepeatableValue, [])
-    .option("-v, --tagvalue [value]", "tag value for the matching --tagkey", cmdRepeatableValue, [])
+    .option("-k, --tagkey <key>", "show only to users with this tag key (pairs with --tagvalue)", cmdRepeatableValue, [])
+    .option("-v, --tagvalue <value>", "tag value for the matching --tagkey", cmdRepeatableValue, [])
     .option("--json", "return result as json")
     .action(runSidebarAdd)
     .addHelpText(
@@ -259,7 +259,7 @@ Example:
 }
 
 /** Registers under the "Run" header that runUserCommands adds, so it must be called right after it. */
-function runSettingsCommands(program: Command) {
+function runSettingsCommands(program: Command): void {
   sidebarCommands(program);
   emailTemplateCommands(program);
 }

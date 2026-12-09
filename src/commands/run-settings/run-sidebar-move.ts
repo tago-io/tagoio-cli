@@ -17,7 +17,7 @@ function resolveTargetIndex(to: string | undefined, length: number, useJSON?: bo
   return target - 1;
 }
 
-async function runSidebarMove(reference: string | undefined, options: IOptions) {
+async function runSidebarMove(reference: string | undefined, options: IOptions): Promise<void> {
   const buttonReference = requireInput(reference, "button", options.json);
   const resources = connectProfile(options);
   const buttons = await loadSidebar(resources, options.json);

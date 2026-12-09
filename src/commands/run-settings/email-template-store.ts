@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 import type { Resources } from "@tago-io/sdk";
 
@@ -41,6 +41,9 @@ function requireTemplate(templates: EmailTemplates, key: string, useJSON?: boole
 function readBodyFile(path: string, useJSON?: boolean): string {
   if (!existsSync(path)) {
     failWith(`File not found: ${path}`, "file_not_found", useJSON);
+  }
+  if (!statSync(path).isFile()) {
+    failWith(`Not a file: ${path}`, "file_not_found", useJSON);
   }
   const body = readFileSync(path, "utf8");
   if (!body.trim()) {

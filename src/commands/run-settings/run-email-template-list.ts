@@ -7,7 +7,7 @@ interface IOptions {
   json?: boolean;
 }
 
-async function runEmailTemplateList(options: IOptions) {
+async function runEmailTemplateList(options: IOptions): Promise<void> {
   const resources = connectProfile(options);
   const templates = await loadTemplates(resources, options.json);
   const entries = Object.entries(templates).map(([key, template]) => ({ key, subject: template.subject ?? "" }));

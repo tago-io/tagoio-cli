@@ -4,7 +4,16 @@ import { type JSONFlagSource, readJSONFlagSource } from "../../lib/json-flag-sou
 import { infoMSG, successMSG } from "../../lib/messages.js";
 import { parseJSONFlag } from "../../lib/parse-json-flag.js";
 import { confirmChange, connectProfile, requireInput, writeJSON } from "./run-settings-lib.js";
-import { type SidebarButton, assertDashboardsExist, assignMissingIds, buttonName, loadSidebar, saveSidebar, validateSidebarButtons } from "./sidebar-button.js";
+import {
+  type SidebarButton,
+  assertDashboardsExist,
+  assignMissingIds,
+  buttonName,
+  describeStored,
+  loadSidebar,
+  saveSidebar,
+  validateSidebarButtons,
+} from "./sidebar-button.js";
 
 interface IOptions {
   environment?: string;
@@ -31,18 +40,19 @@ function readButtonsFile(path: string, options: IOptions): unknown[] {
   return parseJSONFlag<unknown[]>(source.raw, source.label, "array", options);
 }
 
-/** True for a button the file carries exactly as it is stored now. */
-function matchesStored(current: SidebarButton[]): (item: unknown) => boolean {
-  const stored = new Set(current.map((button) => JSON.stringify(button)));
-  return (item) => stored.has(JSON.stringify(item));
+interface ImportContext {
+  resources: Resources;
+  current: SidebarButton[];
+  options: IOptions;
 }
 
 /** Validates and dashboard-checks only the buttons the file adds or changes. */
-async function checkIncoming(resources: Resources, items: unknown[], current: SidebarButton[], options: IOptions): Promise<SidebarButton[]> {
-  const isUnchanged = matchesStored(current);
-  const buttons = validateSidebarButtons(items, options.json, isUnchanged);
-  await assertDashboardsExist(resources, buttons, options.json, isUnchanged);
-  return assignMissingIds(buttons, isUnchanged);
+async function checkIncoming(items: unknown[], context: ImportContext): Promise<SidebarButton[]> {
+  const { resources, current, options } = context;
+  const stored = describeStored(current);
+  const buttons = validateSidebarButtons(items, options.json, stored);
+  await assertDashboardsExist(resources, buttons, { useJSON: options.json, stored });
+  return assignMissingIds(buttons, stored);
 }
 
 function summarizeChange(current: SidebarButton[], incoming: SidebarButton[]): SidebarChange {
@@ -69,7 +79,7 @@ async function confirmImport(change: SidebarChange, path: string, options: IOpti
   return confirmChange(message, options);
 }
 
-function reportImport(change: SidebarChange, useJSON?: boolean) {
+function reportImport(change: SidebarChange, useJSON?: boolean): void {
   if (useJSON) {
     const removed = change.removed.map((button) => ({ id: button.id, text: button.text }));
     writeJSON({ updated: true, buttons: change.after, removed });
@@ -78,12 +88,16 @@ function reportImport(change: SidebarChange, useJSON?: boolean) {
   successMSG(`Sidebar updated: ${countButtons(change.after)}.`);
 }
 
-async function runSidebarImport(options: IOptions) {
+/**
+ * The import replaces the whole list by design, so it does not re-read after
+ * the prompt: the file, not the stored list, is what gets saved.
+ */
+async function runSidebarImport(options: IOptions): Promise<void> {
   const path = requireInput(options.file, "--file", options.json);
   const items = readButtonsFile(path, options);
   const resources = connectProfile(options);
   const current = await loadSidebar(resources, options.json);
-  const incoming = await checkIncoming(resources, items, current, options);
+  const incoming = await checkIncoming(items, { resources, current, options });
 
   const change = summarizeChange(current, incoming);
   if (!(await confirmImport(change, path, options))) {

@@ -20,9 +20,12 @@ async function loadSavedTemplate(resources: Resources, key: string | undefined, 
   return requireTemplate(templates, key, useJSON);
 }
 
-async function runEmailTemplateTest(key: string | undefined, options: IOptions) {
+async function runEmailTemplateTest(key: string | undefined, options: IOptions): Promise<void> {
   if (!key && (options.subject === undefined || options.file === undefined)) {
     failWith("Pass a template key, or both --subject and --file.", "missing_input", options.json);
+  }
+  if (options.subject !== undefined && !options.subject.trim()) {
+    failWith("--subject cannot be empty.", "invalid_subject", options.json);
   }
   const fileBody = options.file === undefined ? undefined : readBodyFile(options.file, options.json);
   const resources = connectProfile(options);

@@ -8,7 +8,7 @@ interface IOptions {
   json?: boolean;
 }
 
-async function runEmailTemplateInfo(keyArg: string | undefined, options: IOptions) {
+async function runEmailTemplateInfo(keyArg: string | undefined, options: IOptions): Promise<void> {
   if (options.body && options.json) {
     failWith("--body and --json cannot be used together.", "conflicting_flags", options.json);
   }

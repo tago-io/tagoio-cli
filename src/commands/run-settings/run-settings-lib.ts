@@ -12,6 +12,7 @@ interface ProfileOptions {
 interface ConfirmOptions {
   yes?: boolean;
   silent?: boolean;
+  json?: boolean;
 }
 
 /** The parts of the Run settings this family writes. */
@@ -31,7 +32,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function writeJSON(payload: unknown) {
+function writeJSON(payload: unknown): void {
   process.stdout.write(`${JSON.stringify(payload)}\n`);
 }
 
@@ -65,6 +66,10 @@ async function saveRunSettings(resources: Resources, patch: RunSettingsPatch, us
 async function confirmChange(message: string, options: ConfirmOptions): Promise<boolean> {
   if (options.silent || options.yes) {
     return true;
+  }
+  if (options.json) {
+    // The prompt writes to stdout, which --json keeps for the result alone.
+    failWith("Pass -y to confirm when using --json.", "confirmation_required", true);
   }
   const { confirm } = await prompts({ type: "confirm", name: "confirm", message, initial: false });
   if (confirm !== true) {

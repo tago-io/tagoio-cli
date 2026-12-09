@@ -45,7 +45,7 @@ function buildChanges(options: IOptions): EmailTemplate {
   return changes;
 }
 
-async function runEmailTemplateEdit(keyArg: string | undefined, options: IOptions) {
+async function runEmailTemplateEdit(keyArg: string | undefined, options: IOptions): Promise<void> {
   const key = requireInput(keyArg, "key", options.json);
   checkFlags(options);
   const changes = buildChanges(options);

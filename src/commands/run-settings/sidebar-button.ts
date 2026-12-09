@@ -123,26 +123,59 @@ function describeButton(item: unknown, index: number): string {
   return `#${index + 1} ${buttonName(item)}`;
 }
 
-/** An id that a new or changed button shares with another button. Duplicates already stored are left alone. */
-function findDuplicateId(buttons: SidebarButton[], isUnchanged: (item: unknown) => boolean): string | undefined {
+/**
+ * The sidebar as stored now, which an import compares its file against. Bad
+ * data the API accepted earlier is left alone, so it does not block editing
+ * the other buttons.
+ */
+interface StoredSidebar {
+  /** True for a button the file carries exactly as it is stored. */
+  isUnchanged: (item: unknown) => boolean;
+  /** How many stored buttons carry each id. */
+  idCounts: Map<string, number>;
+}
+
+const NOTHING_STORED: StoredSidebar = { isUnchanged: () => false, idCounts: new Map() };
+
+function countIds(buttons: SidebarButton[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const { id } of buttons) {
     if (id) {
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
   }
-  const duplicated = buttons.find((button) => button.id && (counts.get(button.id) ?? 0) > 1 && !isUnchanged(button));
-  return duplicated?.id;
+  return counts;
+}
+
+/**
+ * An id the file uses more often than the stored list does. A duplicate that
+ * is already stored passes as long as no new button adds to it.
+ */
+function findNewDuplicateId(buttons: SidebarButton[], stored: StoredSidebar): string | undefined {
+  for (const [id, count] of countIds(buttons)) {
+    if (count > 1 && count > (stored.idCounts.get(id) ?? 0)) {
+      return id;
+    }
+  }
+  return undefined;
+}
+
+function describeStored(current: SidebarButton[]): StoredSidebar {
+  const serialized = new Set(current.map((button) => JSON.stringify(button)));
+  return {
+    isUnchanged: (item) => serialized.has(JSON.stringify(item)),
+    idCounts: countIds(current),
+  };
 }
 
 /**
  * Checks the buttons and fails on the first problem, naming its position and
- * text. `isUnchanged` skips buttons already stored as they are, so a bad button
- * saved earlier (the API accepts anything) does not block editing the others.
+ * text. Buttons stored exactly as they are, and ids that were already
+ * duplicated, are skipped.
  */
-function validateSidebarButtons(items: unknown[], useJSON?: boolean, isUnchanged: (item: unknown) => boolean = () => false): SidebarButton[] {
+function validateSidebarButtons(items: unknown[], useJSON?: boolean, stored: StoredSidebar = NOTHING_STORED): SidebarButton[] {
   for (const [index, item] of items.entries()) {
-    if (isUnchanged(item)) {
+    if (stored.isUnchanged(item)) {
       continue;
     }
     const problem = findButtonProblem(item);
@@ -151,7 +184,7 @@ function validateSidebarButtons(items: unknown[], useJSON?: boolean, isUnchanged
     }
   }
   const buttons = items as SidebarButton[];
-  const duplicate = findDuplicateId(buttons, isUnchanged);
+  const duplicate = findNewDuplicateId(buttons, stored);
   if (duplicate) {
     failWith(`The id ${duplicate} is used by more than one button. Remove it from one of them to get a new id.`, "invalid_button", useJSON);
   }
@@ -164,8 +197,8 @@ function generateButtonId(): string {
 }
 
 /** Gives an id to new or changed buttons without one. Unchanged buttons stay exactly as stored. */
-function assignMissingIds(buttons: SidebarButton[], isUnchanged: (item: unknown) => boolean = () => false): SidebarButton[] {
-  return buttons.map((button) => (button.id || isUnchanged(button) ? button : { ...button, id: generateButtonId() }));
+function assignMissingIds(buttons: SidebarButton[], stored: StoredSidebar = NOTHING_STORED): SidebarButton[] {
+  return buttons.map((button) => (button.id || stored.isUnchanged(button) ? button : { ...button, id: generateButtonId() }));
 }
 
 /** Maps the CLI's `--type` value to the stored one: "disabled" is stored as "". */
@@ -183,12 +216,14 @@ function typeLabel(type: string): string {
  * that before the save. Unchanged buttons are skipped, like in validation, so a
  * dashboard deleted earlier does not block editing the other buttons.
  */
-async function assertDashboardsExist(
-  resources: Resources,
-  buttons: SidebarButton[],
-  useJSON?: boolean,
-  isUnchanged: (item: unknown) => boolean = () => false,
-): Promise<void> {
+interface DashboardCheckOptions {
+  useJSON?: boolean;
+  stored?: StoredSidebar;
+}
+
+async function assertDashboardsExist(resources: Resources, buttons: SidebarButton[], options: DashboardCheckOptions = {}): Promise<void> {
+  const { useJSON, stored = NOTHING_STORED } = options;
+  const isUnchanged = stored.isUnchanged;
   const toCheck = buttons.filter((button) => button.type === "dashboard" && !isUnchanged(button));
   const dashboardIds = new Set(toCheck.map((button) => button.value as string));
   for (const dashboardId of dashboardIds) {
@@ -212,7 +247,8 @@ function resolveButtonIndex(buttons: SidebarButton[], reference: string, useJSON
   if (byId !== -1) {
     return byId;
   }
-  const position = Number(reference);
+  // Digits only: Number() alone would also read "0x2", "2e0" and " 2 " as 2.
+  const position = /^\d+$/.test(reference) ? Number(reference) : Number.NaN;
   if (Number.isInteger(position) && position >= 1 && position <= buttons.length) {
     return position - 1;
   }
@@ -236,6 +272,7 @@ export {
   assignMissingIds,
   buttonName,
   describeButton,
+  describeStored,
   findButtonProblem,
   generateButtonId,
   loadSidebar,
@@ -245,4 +282,4 @@ export {
   typeLabel,
   validateSidebarButtons,
 };
-export type { SidebarButton, SidebarButtonType, SidebarCondition, SidebarPlatform };
+export type { SidebarButton, SidebarButtonType, SidebarCondition, SidebarPlatform, StoredSidebar };

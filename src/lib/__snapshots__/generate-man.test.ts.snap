@@ -3546,10 +3546,10 @@ start a new line of buttons with this one
 \\fB\\-\\-position\\fR \\fI<number>\\fR
 1\\-based position (default: last)
 .TP
-\\fB\\-k\\fR, \\fB\\-\\-tagkey\\fR \\fI[key]\\fR
+\\fB\\-k\\fR, \\fB\\-\\-tagkey\\fR \\fI<key>\\fR
 show only to users with this tag key (pairs with \\-\\-tagvalue) (default: [])
 .TP
-\\fB\\-v\\fR, \\fB\\-\\-tagvalue\\fR \\fI[value]\\fR
+\\fB\\-v\\fR, \\fB\\-\\-tagvalue\\fR \\fI<value>\\fR
 tag value for the matching \\-\\-tagkey (default: [])
 .TP
 \\fB\\-\\-json\\fR

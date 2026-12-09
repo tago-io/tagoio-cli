@@ -97,10 +97,12 @@ describe("runEmailTemplateTest", () => {
     await expect(runEmailTemplateTest(undefined, { subject: "Hello" })).rejects.toThrow(/missing_input/);
   });
 
-  test("without a key, an empty --subject names the flags, not a template", async () => {
+  test("an empty --subject is refused before any API call, with or without a key", async () => {
     const { runEmailTemplateTest } = await import("./run-email-template-test.js");
 
-    await expect(runEmailTemplateTest(undefined, { subject: "", file: writeBody("b") })).rejects.toThrow(/missing_input: --subject and --file have no subject/);
+    await expect(runEmailTemplateTest(undefined, { subject: "", file: writeBody("b") })).rejects.toThrow(/invalid_subject: --subject cannot be empty/);
+    await expect(runEmailTemplateTest("password_recover", { subject: " " })).rejects.toThrow(/invalid_subject/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
   });
 
   test("a saved template with no subject asks for --subject", async () => {
