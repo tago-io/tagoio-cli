@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 import type { Resources } from "@tago-io/sdk";
 
@@ -160,10 +161,14 @@ function findNewDuplicateId(buttons: SidebarButton[], stored: StoredSidebar): st
   return undefined;
 }
 
+/** Same fields and values, whatever the key order: a tool that sorts keys does not turn a button into a changed one. */
+function isSameButton(item: unknown, button: SidebarButton): boolean {
+  return isDeepStrictEqual(item, button);
+}
+
 function describeStored(current: SidebarButton[]): StoredSidebar {
-  const serialized = new Set(current.map((button) => JSON.stringify(button)));
   return {
-    isUnchanged: (item) => serialized.has(JSON.stringify(item)),
+    isUnchanged: (item) => current.some((button) => isSameButton(item, button)),
     idCounts: countIds(current),
   };
 }
@@ -238,6 +243,11 @@ async function assertDashboardsExist(resources: Resources, buttons: SidebarButto
   }
 }
 
+/** A 1-based position typed by the user, or NaN. Digits only: Number() alone would also read "0x2", "2e0" and " 2 " as 2. */
+function parsePosition(text: string): number {
+  return /^\d+$/.test(text) ? Number(text) : Number.NaN;
+}
+
 /**
  * Finds a button by id, or by its 1-based position in `run-sidebar-list`.
  * The id is tried first, so an id made only of digits still resolves.
@@ -247,9 +257,8 @@ function resolveButtonIndex(buttons: SidebarButton[], reference: string, useJSON
   if (byId !== -1) {
     return byId;
   }
-  // Digits only: Number() alone would also read "0x2", "2e0" and " 2 " as 2.
-  const position = /^\d+$/.test(reference) ? Number(reference) : Number.NaN;
-  if (Number.isInteger(position) && position >= 1 && position <= buttons.length) {
+  const position = parsePosition(reference);
+  if (position >= 1 && position <= buttons.length) {
     return position - 1;
   }
   return failWith(`No sidebar button matches "${reference}". Pass its id or a position from 1 to ${buttons.length}.`, "not_found", useJSON);
@@ -275,7 +284,9 @@ export {
   describeStored,
   findButtonProblem,
   generateButtonId,
+  isSameButton,
   loadSidebar,
+  parsePosition,
   resolveButtonIndex,
   saveSidebar,
   toStoredType,

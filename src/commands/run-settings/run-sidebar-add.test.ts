@@ -82,7 +82,7 @@ describe("runSidebarAdd", () => {
     expect(savedButtons().map((button: { text: string }) => button.text)).toEqual(["Docs", "Home", "Users"]);
   });
 
-  test.each(["0", "4", "1.5", "first"])("--position %s is refused", async (position) => {
+  test.each(["0", "4", "1.5", "first", "0x2", "2e0", " 2 "])("--position %j is refused", async (position) => {
     const { runSidebarAdd } = await import("./run-sidebar-add.js");
 
     await expect(runSidebarAdd({ text: "Wi-Fi", type: "wifi", position })).rejects.toThrow(/invalid_position: .*from 1 to 3/);

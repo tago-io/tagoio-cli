@@ -11,6 +11,7 @@ import {
   SIDEBAR_BUTTON_TYPES,
   SIDEBAR_PLATFORMS,
   loadSidebar,
+  parsePosition,
   saveSidebar,
   toStoredType,
 } from "./sidebar-button.js";
@@ -105,8 +106,8 @@ function resolveInsertIndex(position: string | undefined, length: number, useJSO
   if (position === undefined) {
     return length;
   }
-  const parsed = Number(position);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > length + 1) {
+  const parsed = parsePosition(position);
+  if (Number.isNaN(parsed) || parsed < 1 || parsed > length + 1) {
     failWith(`--position must be a whole number from 1 to ${length + 1}.`, "invalid_position", useJSON);
   }
   return parsed - 1;

@@ -121,6 +121,19 @@ describe("runSidebarRemove", () => {
     expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ sidebar_buttons: [addedMeanwhile, CURRENT[0], CURRENT[1]] });
   });
 
+  test("the confirmed button read back with its keys reordered is still removed", async () => {
+    const [first, ...rest] = CURRENT;
+    const reordered = Object.fromEntries(Object.entries(first).reverse());
+    resourcesInstance.run.info
+      .mockResolvedValueOnce({ sidebar_buttons: structuredClone(CURRENT) })
+      .mockResolvedValueOnce({ sidebar_buttons: [reordered, ...rest] });
+    prompts.inject([true]);
+    const { runSidebarRemove } = await import("./run-sidebar-remove.js");
+    await runSidebarRemove("a1", {});
+
+    expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ sidebar_buttons: rest });
+  });
+
   test("a button changed while the prompt was open is not removed", async () => {
     resourcesInstance.run.info
       .mockResolvedValueOnce({ sidebar_buttons: structuredClone(CURRENT) })

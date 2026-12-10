@@ -160,6 +160,24 @@ describe("runSidebarImport", () => {
     expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
   });
 
+  /** jq -S and hand-edited files reorder keys; that alone must not make a stored button "changed". */
+  test("an invalid stored button with its keys reordered still counts as unchanged", async () => {
+    const stored = [{ id: "x9", type: "url", text: "Old" }, ...CURRENT];
+    resourcesInstance.run.info.mockResolvedValue({ sidebar_buttons: stored });
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await runSidebarImport({ file: writeButtons([{ text: "Old", type: "url", id: "x9" }, ...CURRENT]), yes: true });
+
+    expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
+  });
+
+  test("a directory passed as --file fails as a CLI error", async () => {
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await expect(runSidebarImport({ file: directory, yes: true })).rejects.toThrow(/file_not_found: Not a file/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
+  });
+
   /** Giving it an id would make it "changed" on the next import of the same file. */
   test("an unchanged button without an id is saved as stored, with no id added", async () => {
     const legacy = { text: "Legacy", type: "", href: "home" };

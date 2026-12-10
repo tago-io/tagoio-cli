@@ -1,6 +1,6 @@
 import { successMSG } from "../../lib/messages.js";
 import { type ConfirmOptions, confirmChange, connectProfile, failWith, requireInput, writeJSON } from "./run-settings-lib.js";
-import { type SidebarButton, buttonName, loadSidebar, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
+import { type SidebarButton, buttonName, isSameButton, loadSidebar, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
 
 interface IOptions extends ConfirmOptions {
   environment?: string;
@@ -18,8 +18,7 @@ function buildRemoveMessage(button: SidebarButton, index: number): string {
  * point at another button.
  */
 function findConfirmedButton(fresh: SidebarButton[], confirmed: SidebarButton, useJSON?: boolean): number {
-  const serialized = JSON.stringify(confirmed);
-  const index = fresh.findIndex((button) => JSON.stringify(button) === serialized);
+  const index = fresh.findIndex((button) => isSameButton(confirmed, button));
   if (index === -1) {
     failWith(`Sidebar button ${buttonName(confirmed)} changed while the prompt was open. Nothing was removed; run the command again.`, "conflict", useJSON);
   }

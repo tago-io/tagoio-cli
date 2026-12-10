@@ -62,9 +62,7 @@ Example:
 
     Only buttons the file adds or changes are checked. A button left exactly as
     it is stored passes, even if it would fail the checks above, so one broken
-    button does not block editing the rest. Leave the buttons you do not change
-    exactly as run-sidebar-list printed them: a tool that reorders keys makes
-    every button count as changed.
+    button does not block editing the rest. Key order does not matter.
 
 Example:
     $ tagoio run-sidebar-list --json > sidebar.json

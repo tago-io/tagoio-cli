@@ -80,7 +80,7 @@ describe("runSidebarMove", () => {
     await expect(runSidebarMove("1", {})).rejects.toThrow(/missing_input: .*--to/);
   });
 
-  test.each(["0", "4", "x"])("--to %s is refused", async (to) => {
+  test.each(["0", "4", "x", "0x2", "2e0", " 2 "])("--to %j is refused", async (to) => {
     const { runSidebarMove } = await import("./run-sidebar-move.js");
 
     await expect(runSidebarMove("1", { to })).rejects.toThrow(/invalid_position: .*from 1 to 3/);
