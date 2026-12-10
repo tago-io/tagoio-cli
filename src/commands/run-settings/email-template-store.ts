@@ -1,7 +1,6 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-
 import type { Resources } from "@tago-io/sdk";
 
+import { readInputFile } from "../../lib/read-input-file.js";
 import { failWith, readRunSettings, saveRunSettings } from "./run-settings-lib.js";
 
 interface EmailTemplate {
@@ -37,15 +36,9 @@ function requireTemplate(templates: EmailTemplates, key: string, useJSON?: boole
   return templates[key];
 }
 
-/** Reads a template body file. The existsSync guard turns a wrong path into a CLI error, not a stack trace. */
+/** Reads a template body file and refuses an empty one. */
 function readBodyFile(path: string, useJSON?: boolean): string {
-  if (!existsSync(path)) {
-    failWith(`File not found: ${path}`, "file_not_found", useJSON);
-  }
-  if (!statSync(path).isFile()) {
-    failWith(`Not a file: ${path}`, "file_not_found", useJSON);
-  }
-  const body = readFileSync(path, "utf8");
+  const body = readInputFile(path, { json: useJSON });
   if (!body.trim()) {
     failWith(`File is empty: ${path}`, "empty_file", useJSON);
   }
