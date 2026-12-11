@@ -67,6 +67,15 @@ describe("runEmailTemplateDelete", () => {
     await runEmailTemplateDelete("password_recover", { silent: true });
 
     expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
+    // No prompt, no wait: one read is enough.
+    expect(resourcesInstance.run.info).toHaveBeenCalledTimes(1);
+  });
+
+  test("--json without -y fails before any API request", async () => {
+    const { runEmailTemplateDelete } = await import("./run-email-template-delete.js");
+
+    await expect(runEmailTemplateDelete("password_recover", { json: true })).rejects.toThrow(/^json:confirmation_required/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
   });
 
   /** A template edited in Admin while the prompt was open must keep that edit. */
@@ -97,9 +106,13 @@ describe("runEmailTemplateDelete", () => {
     expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
   });
 
-  test("the confirmation says how to keep a copy", async () => {
+  /** --json output cannot be restored by any command; the body file can, with edit --create. */
+  test("the confirmation shows the subject and how to keep a restorable copy", async () => {
     const { buildDeleteMessage } = await import("./run-email-template-delete.js");
 
-    expect(buildDeleteMessage("battery_alert")).toContain("run-email-template-info battery_alert --json > battery_alert.json");
+    const message = buildDeleteMessage("battery_alert", { subject: "Low battery", value: "..." });
+    expect(message).toContain('(subject: "Low battery")');
+    expect(message).toContain("run-email-template-info battery_alert --body > battery_alert.md");
+    expect(message).toContain("--create");
   });
 });

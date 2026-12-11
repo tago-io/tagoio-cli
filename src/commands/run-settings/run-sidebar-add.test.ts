@@ -140,6 +140,34 @@ describe("runSidebarAdd", () => {
     expect(savedButtons()[2]).toMatchObject({ color: "#A6A6A6", iconUrl: "https://svg/x.svg", platform_visibility: "mobile", isInNewLine: true });
   });
 
+  /** Admin v2026.12.08 stores a set icon as <host>/<name>.svg, the tile color as iconBackground, and starts_hidden. */
+  test("--icon takes an icon-set name, and --background and --starts-hidden map to the Admin fields", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+    await runSidebarAdd({ text: "Setup", type: "wifi", icon: "adn", color: "grey", background: "#B58282", startsHidden: true });
+
+    expect(savedButtons()[2]).toMatchObject({
+      iconUrl: "https://svg.internal.tago.io/adn.svg",
+      color: "grey",
+      iconBackground: "#B58282",
+      starts_hidden: true,
+    });
+  });
+
+  test("without --starts-hidden the field stays absent, as the Admin leaves it", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+    await runSidebarAdd({ text: "Setup", type: "wifi" });
+
+    expect(savedButtons()[2]).not.toHaveProperty("starts_hidden");
+    expect(savedButtons()[2]).not.toHaveProperty("iconBackground");
+  });
+
+  test("an --icon that is neither a name nor an https URL is refused before any API call", async () => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+
+    await expect(runSidebarAdd({ text: "Setup", type: "wifi", icon: "not an icon" })).rejects.toThrow(/invalid_icon/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
+  });
+
   test("a dashboard that cannot be read is refused", async () => {
     resourcesInstance.dashboards.info.mockRejectedValue(new Error("Dashboard not found"));
     const { runSidebarAdd } = await import("./run-sidebar-add.js");

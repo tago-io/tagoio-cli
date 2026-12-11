@@ -166,7 +166,7 @@ describe("runSidebarImport", () => {
     resourcesInstance.run.info.mockResolvedValue({ sidebar_buttons: stored });
     const { runSidebarImport } = await import("./run-sidebar-import.js");
 
-    await runSidebarImport({ file: writeButtons([{ text: "Old", type: "url", id: "x9" }, ...CURRENT]), yes: true });
+    await runSidebarImport({ file: writeButtons([{ text: "Old", type: "url", id: "x9" }, ...CURRENT, { text: "New", type: "wifi" }]), yes: true });
 
     expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
   });
@@ -265,7 +265,7 @@ describe("runSidebarImport", () => {
     resourcesInstance.dashboards.info.mockRejectedValue(new Error("Dashboard not found"));
     const { runSidebarImport } = await import("./run-sidebar-import.js");
 
-    await runSidebarImport({ file: writeButtons([dashboardButton]), yes: true });
+    await runSidebarImport({ file: writeButtons([dashboardButton, { text: "New", type: "wifi" }]), yes: true });
 
     expect(resourcesInstance.dashboards.info).not.toHaveBeenCalled();
     expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
@@ -274,7 +274,7 @@ describe("runSidebarImport", () => {
   test("--silent imports without prompting", async () => {
     const { runSidebarImport } = await import("./run-sidebar-import.js");
 
-    await runSidebarImport({ file: writeButtons(CURRENT), silent: true });
+    await runSidebarImport({ file: writeButtons([...CURRENT].reverse()), silent: true });
 
     expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
   });
@@ -283,6 +283,50 @@ describe("runSidebarImport", () => {
     resourcesInstance.run.edit.mockRejectedValue(new Error("boom"));
     const { runSidebarImport } = await import("./run-sidebar-import.js");
 
-    await expect(runSidebarImport({ file: writeButtons(CURRENT), yes: true, json: true })).rejects.toThrow(/^json:edit_failed:.*boom/);
+    await expect(runSidebarImport({ file: writeButtons([...CURRENT].reverse()), yes: true, json: true })).rejects.toThrow(/^json:edit_failed:.*boom/);
+  });
+
+  test("a file identical to the stored sidebar neither prompts nor saves", async () => {
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await runSidebarImport({ file: writeButtons(CURRENT), json: true, yes: true });
+
+    expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+    expect(stdoutSpy).toHaveBeenCalledWith(`${JSON.stringify({ updated: false, buttons: 2, removed: [] })}\n`);
+  });
+
+  test("an unchanged file does not prompt: a yes waiting in the prompt is never used", async () => {
+    prompts.inject([true]);
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await runSidebarImport({ file: writeButtons(CURRENT) });
+
+    expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+  });
+
+  test("--json without -y fails even for an unchanged file, before any API request", async () => {
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await expect(runSidebarImport({ file: writeButtons(CURRENT), json: true })).rejects.toThrow(/^json:confirmation_required/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
+  });
+
+  test("--json without -y fails before any API request", async () => {
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await expect(runSidebarImport({ file: writeButtons([]), json: true })).rejects.toThrow(/^json:confirmation_required/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
+  });
+
+  /** The API stores anything in the list; a null entry must not crash the import. */
+  test("a null entry stored in the sidebar is kept and does not crash", async () => {
+    resourcesInstance.run.info.mockResolvedValue({ sidebar_buttons: [null, ...CURRENT] });
+    const { runSidebarImport } = await import("./run-sidebar-import.js");
+
+    await runSidebarImport({ file: writeButtons([null, ...CURRENT, { text: "New", type: "wifi" }]), yes: true });
+
+    const [patch] = resourcesInstance.run.edit.mock.calls[0];
+    expect(patch.sidebar_buttons[0]).toBeNull();
+    expect(patch.sidebar_buttons).toHaveLength(4);
   });
 });

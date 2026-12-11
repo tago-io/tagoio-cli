@@ -204,6 +204,7 @@ List of commands of the CLI
 | rs-add, run-sidebar-add | add a button to the TagoRUN sidebar. |
 | rs-rm, run-sidebar-remove [button] | remove a button from the TagoRUN sidebar. |
 | rs-mv, run-sidebar-move [button] | move a TagoRUN sidebar button to another position. |
+| rs-lyt, run-sidebar-layout [layout] | show or change the TagoRUN sidebar layout: Grid or List, and whether users can hide buttons. |
 | ret-ls, run-email-template-list | list the TagoRUN email templates. |
 | ret-nf, run-email-template-info [key] | show the subject and body of a TagoRUN email template. |
 | ret-ed, run-email-template-edit [key] | change the subject or body of a TagoRUN email template, or create one. |

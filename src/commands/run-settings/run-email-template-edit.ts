@@ -1,5 +1,14 @@
 import { successMSG } from "../../lib/messages.js";
-import { type EmailTemplate, type EmailTemplates, hasTemplate, loadTemplates, readBodyFile, requireTemplate, saveTemplates } from "./email-template-store.js";
+import {
+  type EmailTemplate,
+  type EmailTemplates,
+  checkSubject,
+  hasTemplate,
+  loadTemplates,
+  readBodyFile,
+  requireTemplate,
+  saveTemplates,
+} from "./email-template-store.js";
 import { connectProfile, failWith, requireInput, writeJSON } from "./run-settings-lib.js";
 
 interface IOptions {
@@ -18,9 +27,7 @@ function checkFlags(options: IOptions) {
   if (options.create && (options.subject === undefined || options.file === undefined)) {
     failWith("--create needs both --subject and --file.", "missing_input", options.json);
   }
-  if (options.subject !== undefined && !options.subject.trim()) {
-    failWith("--subject cannot be empty.", "invalid_subject", options.json);
-  }
+  checkSubject(options.subject, options.json);
 }
 
 /** --create must name a new key, and an edit an existing one, so a typo never adds a template. */

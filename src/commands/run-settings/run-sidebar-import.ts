@@ -1,15 +1,19 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { Resources } from "@tago-io/sdk";
 
 import { type JSONFlagSource, readJSONFlagSource } from "../../lib/json-flag-source.js";
 import { infoMSG, successMSG } from "../../lib/messages.js";
 import { parseJSONFlag } from "../../lib/parse-json-flag.js";
-import { confirmChange, connectProfile, requireInput, writeJSON } from "./run-settings-lib.js";
+import { assertCanConfirm, confirmChange, connectProfile, requireInput, writeJSON } from "./run-settings-lib.js";
 import {
   type SidebarButton,
   assertDashboardsExist,
   assignMissingIds,
   buttonName,
+  buttonSummary,
   describeStored,
+  idOf,
   loadSidebar,
   saveSidebar,
   validateSidebarButtons,
@@ -56,8 +60,11 @@ async function checkIncoming(items: unknown[], context: ImportContext): Promise<
 }
 
 function summarizeChange(current: SidebarButton[], incoming: SidebarButton[]): SidebarChange {
-  const incomingIds = new Set(incoming.map((button) => button.id));
-  const removed = current.filter((button) => button.id && !incomingIds.has(button.id));
+  const incomingIds = new Set(incoming.map(idOf));
+  const removed = current.filter((button) => {
+    const id = idOf(button);
+    return id !== undefined && !incomingIds.has(id);
+  });
   return { before: current.length, after: incoming.length, removed };
 }
 
@@ -79,9 +86,18 @@ async function confirmImport(change: SidebarChange, path: string, options: IOpti
   return confirmChange(message, options);
 }
 
+/** Nothing to save: the file holds the sidebar exactly as stored. */
+function reportNoChange(count: number, useJSON?: boolean): void {
+  if (useJSON) {
+    writeJSON({ updated: false, buttons: count, removed: [] });
+    return;
+  }
+  infoMSG(`No changes: the file matches the ${countButtons(count)} saved now.`);
+}
+
 function reportImport(change: SidebarChange, useJSON?: boolean): void {
   if (useJSON) {
-    const removed = change.removed.map((button) => ({ id: button.id, text: button.text }));
+    const removed = change.removed.map(buttonSummary);
     writeJSON({ updated: true, buttons: change.after, removed });
     return;
   }
@@ -94,10 +110,15 @@ function reportImport(change: SidebarChange, useJSON?: boolean): void {
  */
 async function runSidebarImport(options: IOptions): Promise<void> {
   const path = requireInput(options.file, "--file", options.json);
+  assertCanConfirm(options);
   const items = readButtonsFile(path, options);
   const resources = connectProfile(options);
   const current = await loadSidebar(resources, options.json);
   const incoming = await checkIncoming(items, { resources, current, options });
+  if (isDeepStrictEqual(current, incoming)) {
+    reportNoChange(current.length, options.json);
+    return;
+  }
 
   const change = summarizeChange(current, incoming);
   if (!(await confirmImport(change, path, options))) {

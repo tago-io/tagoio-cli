@@ -92,6 +92,13 @@ describe("findButtonProblem", () => {
 
     expect(findButtonProblem(button({ href: "home", width: "third" }))).toBeUndefined();
   });
+
+  test("starts_hidden, when present, must be true or false", async () => {
+    const { findButtonProblem } = await import("./sidebar-button.js");
+
+    expect(findButtonProblem(button({ starts_hidden: "yes" }))).toMatch(/starts_hidden must be true or false/);
+    expect(findButtonProblem(button({ starts_hidden: true, iconBackground: "#B58282" }))).toBeUndefined();
+  });
 });
 
 describe("validateSidebarButtons", () => {
@@ -111,13 +118,20 @@ describe("validateSidebarButtons", () => {
     expect(() => validateSidebarButtons([button({ id: "same" }), button({ id: "same" })])).toThrow(/same is used by more than one/);
   });
 
-  test("skips the buttons the caller marks as unchanged", async () => {
-    const { validateSidebarButtons } = await import("./sidebar-button.js");
+  test("skips the buttons stored exactly as they are", async () => {
+    const { describeStored, validateSidebarButtons } = await import("./sidebar-button.js");
     const stored = { id: "x", type: "url" };
 
-    const storedSidebar = { isUnchanged: (item: unknown) => item === stored, idCounts: new Map<string, number>() };
+    expect(validateSidebarButtons([{ ...stored }, button()], false, describeStored([stored] as never))).toHaveLength(2);
+  });
 
-    expect(validateSidebarButtons([stored, button()], false, storedSidebar)).toHaveLength(2);
+  /** Only as many copies as are stored count as unchanged; a pasted extra copy is a new entry. */
+  test("an extra copy of a stored entry is validated", async () => {
+    const { describeStored, validateSidebarButtons } = await import("./sidebar-button.js");
+    const stored = describeStored([null, button()] as never);
+
+    expect(validateSidebarButtons([null, button()], false, stored)).toHaveLength(2);
+    expect(() => validateSidebarButtons([null, null, button()], false, stored)).toThrow(/#2 \(no text\): must be a JSON object/);
   });
 
   test("a button without text is named as such", async () => {

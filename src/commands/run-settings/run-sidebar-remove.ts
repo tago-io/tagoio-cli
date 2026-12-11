@@ -1,6 +1,8 @@
+import type { Resources } from "@tago-io/sdk";
+
 import { successMSG } from "../../lib/messages.js";
-import { type ConfirmOptions, confirmChange, connectProfile, failWith, requireInput, writeJSON } from "./run-settings-lib.js";
-import { type SidebarButton, buttonName, isSameButton, loadSidebar, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
+import { type ConfirmOptions, assertCanConfirm, confirmChange, connectProfile, failWith, requireInput, willPrompt, writeJSON } from "./run-settings-lib.js";
+import { type SidebarButton, buttonName, buttonSummary, isSameButton, loadSidebar, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
 
 interface IOptions extends ConfirmOptions {
   environment?: string;
@@ -25,8 +27,28 @@ function findConfirmedButton(fresh: SidebarButton[], confirmed: SidebarButton, u
   return index;
 }
 
+interface ConfirmedRemoval {
+  resources: Resources;
+  buttons: SidebarButton[];
+  index: number;
+}
+
+/**
+ * The list to remove from. After a prompt it is read again: the API replaces
+ * the whole list, so the copy read before the prompt would undo any change
+ * made in Admin while the prompt was open. With -y there was no wait.
+ */
+async function listAfterConfirm(removal: ConfirmedRemoval, options: IOptions): Promise<{ list: SidebarButton[]; index: number }> {
+  if (!willPrompt(options)) {
+    return { list: removal.buttons, index: removal.index };
+  }
+  const fresh = await loadSidebar(removal.resources, options.json);
+  return { list: fresh, index: findConfirmedButton(fresh, removal.buttons[removal.index], options.json) };
+}
+
 async function runSidebarRemove(reference: string | undefined, options: IOptions): Promise<void> {
   const buttonReference = requireInput(reference, "button", options.json);
+  assertCanConfirm(options);
   const resources = connectProfile(options);
   const buttons = await loadSidebar(resources, options.json);
   const index = resolveButtonIndex(buttons, buttonReference, options.json);
@@ -34,15 +56,12 @@ async function runSidebarRemove(reference: string | undefined, options: IOptions
     return;
   }
 
-  // Read again: the API replaces the whole list, so the copy read before the
-  // prompt would undo any change made in Admin while the prompt was open.
-  const fresh = await loadSidebar(resources, options.json);
-  const freshIndex = findConfirmedButton(fresh, buttons[index], options.json);
-  const [removed] = fresh.splice(freshIndex, 1);
-  await saveSidebar(resources, fresh, options.json);
+  const { list, index: confirmedIndex } = await listAfterConfirm({ resources, buttons, index }, options);
+  const [removed] = list.splice(confirmedIndex, 1);
+  await saveSidebar(resources, list, options.json);
 
   if (options.json) {
-    writeJSON({ id: removed.id ?? null, text: removed.text, removed: true });
+    writeJSON({ ...buttonSummary(removed), removed: true });
     return;
   }
   successMSG(`Sidebar button ${buttonName(removed)} removed.`);

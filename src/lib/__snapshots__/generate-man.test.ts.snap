@@ -3799,6 +3799,8 @@ return result as json
 .PP
 .nf
     The file replaces the whole sidebar. Buttons left out of it are removed.
+    A file that matches the stored sidebar changes nothing and does not prompt.
+    With \\-\\-json, pass \\-y.
 
     Each button needs text and a type: "" (disabled), dashboard, iframe, html,
     external or wifi. Dashboard buttons need the dashboard ID in value, and the
@@ -3824,7 +3826,7 @@ add a button to the TagoRUN sidebar.
 environment from config.js
 .TP
 \\fB\\-\\-text\\fR \\fI<text>\\fR
-label under the icon, or a dictionary key such as #APP.HOME#
+label shown with the icon (under it in Grid, beside it in List), or a dictionary key such as #APP.HOME#
 .TP
 \\fB\\-\\-type\\fR \\fI<type>\\fR
 disabled, dashboard, iframe, html, external or wifi
@@ -3832,17 +3834,23 @@ disabled, dashboard, iframe, html, external or wifi
 \\fB\\-\\-value\\fR \\fI<value>\\fR
 dashboard ID for dashboard, URL for iframe, html and external
 .TP
+\\fB\\-\\-icon\\fR \\fI<name|url>\\fR
+icon: a name from any Admin icon set, such as "wifi", or an https URL
+.TP
 \\fB\\-\\-color\\fR \\fI<color>\\fR
 icon color, e.g. #A6A6A6
 .TP
-\\fB\\-\\-icon\\fR \\fI<url>\\fR
-URL of the SVG icon
+\\fB\\-\\-background\\fR \\fI<color>\\fR
+color of the tile behind the icon, e.g. #B58282
 .TP
 \\fB\\-\\-platform\\fR \\fI<platform>\\fR
 all, desktop or mobile (default: all)
 .TP
 \\fB\\-\\-new\\-line\\fR
-start a new line of buttons with this one
+start a new line of buttons with this one (Grid layout only)
+.TP
+\\fB\\-\\-starts\\-hidden\\fR
+keep the button under the expand arrow until the user pins it
 .TP
 \\fB\\-\\-position\\fR \\fI<number>\\fR
 1\\-based position (default: last)
@@ -3860,13 +3868,42 @@ return result as json
     A button with tag conditions is shown to users who have at least one of the
     tags. Without conditions every user sees it.
 
-    The wifi type needs Setup Wi\\-Fi device turned on in the Run's Mobile
-    Features tab.
+    The wifi type needs Enable setup Wi\\-Fi device turned on, in the Setup
+    Wi\\-Fi Device tab under Connection Settings.
+
+    \\-\\-starts\\-hidden only has an effect when users can hide buttons; turn that
+    on with run\\-sidebar\\-layout \\-\\-allow\\-hide.
 
 Example:
     $ tagoio run\\-sidebar\\-add \\-\\-text Sensors \\-\\-type dashboard \\-\\-value 6ae33b88fbc322000c5ccbb8
     $ tagoio run\\-sidebar\\-add \\-\\-text Docs \\-\\-type external \\-\\-value https://docs.tago.io \\-\\-position 1
     $ tagoio run\\-sidebar\\-add \\-\\-text Admin \\-\\-type dashboard \\-\\-value 6ae33b8810a1f8000c7eee2c \\-k access \\-v admin
+    $ tagoio run\\-sidebar\\-add \\-\\-text Setup \\-\\-type wifi \\-\\-icon wifi \\-\\-background "#B58282" \\-\\-starts\\-hidden
+.fi
+.SS run\\-sidebar\\-layout [layout]
+show or change the TagoRUN sidebar layout: Grid or List, and whether users can hide buttons.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-allow\\-hide\\fR
+let users hide buttons marked \\-\\-starts\\-hidden
+.TP
+\\fB\\-\\-no\\-allow\\-hide\\fR
+users cannot hide buttons; every button stays in view
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    Without arguments it shows the current layout. Grid shows tiles with the
+    label under the icon, up to three per row; List shows rows with the label
+    beside the icon. The layout applies to the whole sidebar.
+
+Example:
+    $ tagoio run\\-sidebar\\-layout
+    $ tagoio run\\-sidebar\\-layout list
+    $ tagoio run\\-sidebar\\-layout grid \\-\\-allow\\-hide
 .fi
 .SS run\\-sidebar\\-remove [button]
 remove a button from the TagoRUN sidebar.

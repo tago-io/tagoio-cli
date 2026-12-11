@@ -9,6 +9,7 @@ interface ReadInputFileOptions {
 const PIPE_RETRY_DELAY_MS = 20;
 const PIPE_CHUNK_BYTES = 64 * 1024;
 
+/** Shared with json-flag-source.ts, which reads files through this module. */
 function failWith(message: string, code: string, useJSON?: boolean): never {
   if (useJSON) {
     errorHandlerJSON(message, code);
@@ -73,5 +74,5 @@ function readInputFile(path: string, options: ReadInputFileOptions): string {
   return stats.isFile() ? readFileSync(path, "utf8") : readPipe(path);
 }
 
-export { readInputFile };
+export { failWith, readInputFile };
 export type { ReadInputFileOptions };

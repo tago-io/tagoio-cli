@@ -18,7 +18,7 @@ async function runEmailTemplateList(options: IOptions): Promise<void> {
   }
 
   if (entries.length === 0) {
-    infoMSG("The Run has no email templates.");
+    infoMSG("TagoRUN has no email templates.");
     return;
   }
 

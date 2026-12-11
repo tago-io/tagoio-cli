@@ -62,6 +62,8 @@ describe("runSidebarRemove", () => {
     await runSidebarRemove("a1", { yes: true });
 
     expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ sidebar_buttons: [CURRENT[1], CURRENT[2]] });
+    // No prompt, no wait: one read is enough.
+    expect(resourcesInstance.run.info).toHaveBeenCalledTimes(1);
   });
 
   test("removes by position", async () => {
@@ -149,6 +151,16 @@ describe("runSidebarRemove", () => {
     const { runSidebarRemove } = await import("./run-sidebar-remove.js");
 
     await expect(runSidebarRemove("a1", { json: true })).rejects.toThrow(/^json:confirmation_required/);
+    expect(resourcesInstance.run.info).not.toHaveBeenCalled();
+  });
+
+  test("a null entry removed by position reports null id and text", async () => {
+    resourcesInstance.run.info.mockResolvedValue({ sidebar_buttons: [null, ...CURRENT] });
+    const { runSidebarRemove } = await import("./run-sidebar-remove.js");
+    await runSidebarRemove("1", { yes: true, json: true });
+
+    expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ sidebar_buttons: CURRENT });
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({ id: null, text: null, removed: true });
   });
 
   test("the confirmation names the position and text", async () => {

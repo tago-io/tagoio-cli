@@ -1,6 +1,6 @@
 import { infoMSG, successMSG } from "../../lib/messages.js";
 import { connectProfile, failWith, requireInput, writeJSON } from "./run-settings-lib.js";
-import { type SidebarButton, buttonName, loadSidebar, parsePosition, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
+import { type SidebarButton, buttonName, buttonSummary, loadSidebar, parsePosition, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
 
 interface IOptions {
   environment?: string;
@@ -29,12 +29,18 @@ async function runSidebarMove(reference: string | undefined, options: IOptions):
   if (from !== to) {
     await saveSidebar(resources, buttons, options.json);
   }
-  reportMove(moved, from, to, options.json);
+  reportMove({ moved, from, to }, options.json);
 }
 
-function reportMove(moved: SidebarButton, from: number, to: number, useJSON?: boolean) {
+interface Move {
+  moved: SidebarButton;
+  from: number;
+  to: number;
+}
+
+function reportMove({ moved, from, to }: Move, useJSON?: boolean): void {
   if (useJSON) {
-    writeJSON({ id: moved.id ?? null, text: moved.text, from: from + 1, to: to + 1 });
+    writeJSON({ ...buttonSummary(moved), from: from + 1, to: to + 1 });
     return;
   }
   if (from === to) {

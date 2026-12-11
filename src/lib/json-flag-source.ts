@@ -1,5 +1,4 @@
-import { errorHandler, errorHandlerJSON } from "./messages.js";
-import { readInputFile } from "./read-input-file.js";
+import { failWith, readInputFile } from "./read-input-file.js";
 
 interface JSONFlagSourceOptions {
   json?: boolean;
@@ -9,13 +8,6 @@ interface JSONFlagSource {
   raw: string;
   /** What to name in a parse error: the flag, or the file path it came from. */
   label: string;
-}
-
-function failWith(message: string, code: string, useJSON?: boolean): never {
-  if (useJSON) {
-    errorHandlerJSON(message, code);
-  }
-  errorHandler(`${code}: ${message}`);
 }
 
 /**

@@ -8,6 +8,7 @@ import { runEmailTemplateList } from "./run-email-template-list.js";
 import { runEmailTemplateTest } from "./run-email-template-test.js";
 import { runSidebarAdd } from "./run-sidebar-add.js";
 import { runSidebarImport } from "./run-sidebar-import.js";
+import { runSidebarLayout } from "./run-sidebar-layout.js";
 import { runSidebarList } from "./run-sidebar-list.js";
 import { runSidebarMove } from "./run-sidebar-move.js";
 import { runSidebarRemove } from "./run-sidebar-remove.js";
@@ -51,6 +52,8 @@ Example:
       "after",
       `
     The file replaces the whole sidebar. Buttons left out of it are removed.
+    A file that matches the stored sidebar changes nothing and does not prompt.
+    With --json, pass -y.
 
     Each button needs text and a type: "" (disabled), dashboard, iframe, html,
     external or wifi. Dashboard buttons need the dashboard ID in value, and the
@@ -76,13 +79,15 @@ Example:
     .alias("rs-add")
     .description("add a button to the TagoRUN sidebar.")
     .option(ENV_FLAGS, ENV_HELP)
-    .option("--text <text>", "label under the icon, or a dictionary key such as #APP.HOME#")
+    .option("--text <text>", "label shown with the icon (under it in Grid, beside it in List), or a dictionary key such as #APP.HOME#")
     .option("--type <type>", "disabled, dashboard, iframe, html, external or wifi")
     .option("--value <value>", "dashboard ID for dashboard, URL for iframe, html and external")
+    .option("--icon <name|url>", 'icon: a name from any Admin icon set, such as "wifi", or an https URL')
     .option("--color <color>", "icon color, e.g. #A6A6A6")
-    .option("--icon <url>", "URL of the SVG icon")
+    .option("--background <color>", "color of the tile behind the icon, e.g. #B58282")
     .option("--platform <platform>", "all, desktop or mobile (default: all)")
-    .option("--new-line", "start a new line of buttons with this one")
+    .option("--new-line", "start a new line of buttons with this one (Grid layout only)")
+    .option("--starts-hidden", "keep the button under the expand arrow until the user pins it")
     .option("--position <number>", "1-based position (default: last)")
     .option("-k, --tagkey <key>", "show only to users with this tag key (pairs with --tagvalue)", cmdRepeatableValue, [])
     .option("-v, --tagvalue <value>", "tag value for the matching --tagkey", cmdRepeatableValue, [])
@@ -94,13 +99,41 @@ Example:
     A button with tag conditions is shown to users who have at least one of the
     tags. Without conditions every user sees it.
 
-    The wifi type needs Setup Wi-Fi device turned on in the Run's Mobile
-    Features tab.
+    The wifi type needs Enable setup Wi-Fi device turned on, in the Setup
+    Wi-Fi Device tab under Connection Settings.
+
+    --starts-hidden only has an effect when users can hide buttons; turn that
+    on with run-sidebar-layout --allow-hide.
 
 Example:
     $ tagoio run-sidebar-add --text Sensors --type dashboard --value 6ae33b88fbc322000c5ccbb8
     $ tagoio run-sidebar-add --text Docs --type external --value https://docs.tago.io --position 1
     $ tagoio run-sidebar-add --text Admin --type dashboard --value 6ae33b8810a1f8000c7eee2c -k access -v admin
+    $ tagoio run-sidebar-add --text Setup --type wifi --icon wifi --background "#B58282" --starts-hidden
+       `,
+    );
+
+  program
+    .command("run-sidebar-layout")
+    .alias("rs-lyt")
+    .description("show or change the TagoRUN sidebar layout: Grid or List, and whether users can hide buttons.")
+    .argument("[layout]", "grid or list; leave out to keep the current one")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--allow-hide", "let users hide buttons marked --starts-hidden")
+    .option("--no-allow-hide", "users cannot hide buttons; every button stays in view")
+    .option("--json", "return result as json")
+    .action(runSidebarLayout)
+    .addHelpText(
+      "after",
+      `
+    Without arguments it shows the current layout. Grid shows tiles with the
+    label under the icon, up to three per row; List shows rows with the label
+    beside the icon. The layout applies to the whole sidebar.
+
+Example:
+    $ tagoio run-sidebar-layout
+    $ tagoio run-sidebar-layout list
+    $ tagoio run-sidebar-layout grid --allow-hide
        `,
     );
 
