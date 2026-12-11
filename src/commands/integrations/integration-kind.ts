@@ -23,7 +23,8 @@ interface IntegrationListQuery {
 interface IntegrationAPI {
   /** Lists the profile's own items, and the public catalog only when asked. */
   list(query: IntegrationListQuery): Promise<IntegrationRecord[]>;
-  info(id: string): Promise<IntegrationRecord>;
+  /** Reads the fields this CLI shows for the kind, or only the ones named. */
+  info(id: string, fields?: string[]): Promise<IntegrationRecord>;
   /** Resolves the new item's id. */
   create(data: IntegrationWrite): Promise<string>;
   edit(id: string, data: IntegrationWrite): Promise<string>;
@@ -117,7 +118,7 @@ const CONNECTOR: IntegrationKind = {
     const connectors = resources.integration.connectors;
     return {
       list: (query) => connectors.list({ amount: query.amount, fields: CONNECTOR_LIST_FIELDS, filter: buildListFilter(query) }),
-      info: (id) => connectors.info(id, CONNECTOR_INFO_FIELDS),
+      info: (id, fields = CONNECTOR_INFO_FIELDS) => connectors.info(id, fields),
       create: async (data) => {
         const created = await connectors.create(data);
         return created.connector;
@@ -139,8 +140,8 @@ const NETWORK: IntegrationKind = {
         const list = await networks.list({ amount: query.amount, fields: NETWORK_LIST_FIELDS, filter: buildListFilter(query) });
         return list.map(parseNetworkDates);
       },
-      info: async (id) => {
-        const network = await networks.info(id, NETWORK_INFO_FIELDS);
+      info: async (id, fields = NETWORK_INFO_FIELDS) => {
+        const network = await networks.info(id, fields);
         return parseNetworkDates(network);
       },
       create: async (data) => {
@@ -154,4 +155,4 @@ const NETWORK: IntegrationKind = {
 };
 
 export { CONNECTOR, NETWORK };
-export type { IntegrationAPI, IntegrationKind, IntegrationRecord, IntegrationWrite };
+export type { IntegrationKind, IntegrationRecord, IntegrationWrite };

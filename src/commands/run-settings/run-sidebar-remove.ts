@@ -1,7 +1,8 @@
 import type { Resources } from "@tago-io/sdk";
 
 import { successMSG } from "../../lib/messages.js";
-import { type ConfirmOptions, assertCanConfirm, confirmChange, connectProfile, failWith, requireInput, willPrompt, writeJSON } from "./run-settings-lib.js";
+import { type ConfirmOptions, assertCanConfirm, confirmChange, connectProfile, failWith, willPrompt, writeJSON } from "../../lib/command-helpers.js";
+import { requireInput } from "./run-settings-lib.js";
 import { type SidebarButton, buttonName, buttonSummary, isSameButton, loadSidebar, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
 
 interface IOptions extends ConfirmOptions {

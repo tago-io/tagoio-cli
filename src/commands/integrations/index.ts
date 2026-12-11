@@ -1,6 +1,7 @@
 import { InvalidArgumentError, type Command } from "commander";
 
 import { cmdRepeatableValue } from "../../lib/commander-repeatable.js";
+import { parseWholeNumber } from "../../lib/parse-whole-number.js";
 import { integrationCreate } from "./integration-create.js";
 import { integrationDelete } from "./integration-delete.js";
 import { integrationEdit } from "./integration-edit.js";
@@ -24,8 +25,8 @@ const EXAMPLE_ID = "62151835435d540010b768c4";
  * prints the message and still exits 0.
  */
 function handlePositiveInteger(value: string, _previous: unknown): number {
-  const amount = Number(value);
-  if (value.trim() === "" || !Number.isInteger(amount) || amount < 1) {
+  const amount = parseWholeNumber(value);
+  if (!(amount >= 1)) {
     throw new InvalidArgumentError(`${value} is not a positive integer`);
   }
   return amount;
@@ -100,14 +101,14 @@ function registerInfo(program: Command, { kind, aliasPrefix }: FamilySpec): void
     .argument("[ID]", `ID of your ${kind.noun}`)
     .option("--env, --environment [environment]", "environment from config.js")
     .option("--payload-decoder-out <file>", "write the decoded payload decoder to a file, or to stdout with -")
-    .option("--json", "return result as json")
+    .option("--json", `return result as json, without prompts (requires the ${kind.noun} ID)`)
     .option("--silent", `do not prompt (requires the ${kind.noun} ID)`)
     .action((id, options) => integrationInfo(kind, id, options))
     .addHelpText(
       "after",
       `
-    --json returns payload_decoder as the API stores it, in base64.
-    --payload-decoder-out writes the decoded JavaScript and nothing else.
+    --json leaves out the payload decoder. --payload-decoder-out writes the
+    decoded JavaScript and nothing else.
 
 Example:
     $ tagoio ${kind.noun}-info ${EXAMPLE_ID}
@@ -129,7 +130,7 @@ function registerCreate(program: Command, { kind, aliasPrefix }: FamilySpec): vo
   command
     .option("--payload-decoder <file>", "JavaScript file with the payload decoder")
     .option("--silent", "do not prompt (requires every input as an argument or flag)")
-    .option("--json", "return result as json")
+    .option("--json", "return result as json, without prompts (requires every input as an argument or flag)")
     .action((name, options) => integrationCreate(kind, name, options))
     .addHelpText("after", createHelp(kind));
 }
@@ -149,7 +150,7 @@ function registerEdit(program: Command, { kind, aliasPrefix }: FamilySpec): void
     .option("--payload-decoder <file>", "JavaScript file with the new payload decoder")
     .option("--remove-payload-decoder", "clear the payload decoder")
     .option("--silent", `do not prompt (requires the ${kind.noun} ID)`)
-    .option("--json", "return result as json")
+    .option("--json", `return result as json, without prompts (requires the ${kind.noun} ID)`)
     .action((id, options) => integrationEdit(kind, id, options))
     .addHelpText("after", editHelp(kind));
 }
@@ -163,11 +164,14 @@ function registerDelete(program: Command, { kind, aliasPrefix }: FamilySpec): vo
     .option("--env, --environment [environment]", "environment from config.js")
     .option("-y, --yes", "skip the delete confirmation")
     .option("--silent", `do not prompt (requires the ${kind.noun} ID)`)
-    .option("--json", "return result as json")
+    .option("--json", `return result as json, without prompts (requires the ${kind.noun} ID and -y)`)
     .action((id, options) => integrationDelete(kind, id, options))
     .addHelpText(
       "after",
-      `${kind.hasNetworks ? "" : "\n    The API deletes a network even while connectors use it, and those\n    connectors keep its ID. Move them to another network with connector-edit\n    --network first."}
+      `
+    The API deletes a ${kind.noun} even while ${kind.hasNetworks ? "devices use" : "connectors or devices use"} it,
+    and they keep its ID. The command names them before it deletes, and
+    --json lists them under still_used_by.
 
 Example:
     $ tagoio ${kind.noun}-delete ${EXAMPLE_ID}

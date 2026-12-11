@@ -98,6 +98,12 @@ describe("integrationEdit", () => {
     expect(pickIntegrationIDMock).not.toHaveBeenCalled();
   });
 
+  // The picker draws on stdout, which --json keeps for the result.
+  test("--json without an id fails instead of opening the picker", async () => {
+    await expect(integrationEdit(NETWORK, undefined, { name: "LoRa", json: true })).rejects.toThrow(/json:missing_input/);
+    expect(pickIntegrationIDMock).not.toHaveBeenCalled();
+  });
+
   test("the API's refusal is reported as edit_failed", async () => {
     resourcesInstance.integration.connectors.edit.mockRejectedValue("Connector can't be found");
 

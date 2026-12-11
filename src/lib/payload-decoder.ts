@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 
-import { errorHandler, errorHandlerJSON, successMSG } from "./messages.js";
+import { errorText, failWith, writeJSON } from "./command-helpers.js";
+import { successMSG } from "./messages.js";
 import { readInputFile } from "./read-input-file.js";
 
 interface PayloadDecoderOptions {
@@ -12,13 +13,6 @@ const REMOVED_PAYLOAD_DECODER = "";
 
 /** Target of `--payload-decoder-out` that means standard output instead of a file. */
 const STDOUT_TARGET = "-";
-
-function failWith(message: string, code: string, useJSON?: boolean): never {
-  if (useJSON) {
-    errorHandlerJSON(message, code);
-  }
-  errorHandler(`${code}: ${message}`);
-}
 
 /**
  * @description Reads the parser source the user named in `--payload-decoder`
@@ -90,15 +84,13 @@ function writePayloadDecoderOut(params: WritePayloadDecoderParams): void {
   try {
     writeFileSync(params.target, code, "utf8");
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    failWith(`Could not write the payload decoder to ${params.target}: ${detail}`, "write_failed", params.json);
+    failWith(`Could not write the payload decoder to ${params.target}: ${errorText(error)}`, "write_failed", params.json);
   }
   if (params.json) {
-    process.stdout.write(`${JSON.stringify({ written: params.target })}\n`);
+    writeJSON({ written: params.target });
     return;
   }
   successMSG(`Payload decoder of the ${params.owner} written to ${params.target}.`);
 }
 
 export { countPayloadDecoderLines, resolvePayloadDecoderFlags, STDOUT_TARGET, writePayloadDecoderOut };
-export type { PayloadDecoderOptions, WritePayloadDecoderParams };

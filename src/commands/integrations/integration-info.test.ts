@@ -73,12 +73,14 @@ describe("integrationInfo", () => {
     expect(fields).toEqual(expect.arrayContaining(["name", "description", "payload_decoder"]));
   });
 
-  test("--json writes the record as stored, decoder still in base64", async () => {
+  // Same as device-info --json: --payload-decoder-out is how the parser is read.
+  test("--json writes the record without the payload decoder", async () => {
     resourcesInstance.integration.connectors.info.mockResolvedValue(connector);
 
     await integrationInfo(CONNECTOR, "c1", { json: true });
 
-    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual(connector);
+    const { payload_decoder: _decoder, ...withoutDecoder } = connector;
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual(withoutDecoder);
   });
 
   test("the human view goes to stderr and summarizes the decoder", async () => {
@@ -147,11 +149,17 @@ describe("integrationInfo", () => {
     expect(pickIntegrationIDMock).not.toHaveBeenCalled();
   });
 
+  // The picker draws on stdout, which --json keeps for the result.
+  test("--json without an id fails instead of prompting", async () => {
+    await expect(integrationInfo(CONNECTOR, undefined, { json: true })).rejects.toThrow(/json:missing_input/);
+    expect(pickIntegrationIDMock).not.toHaveBeenCalled();
+  });
+
   test("without an id the picker chooses one", async () => {
     pickIntegrationIDMock.mockResolvedValue("c1");
     resourcesInstance.integration.connectors.info.mockResolvedValue(connector);
 
-    await integrationInfo(CONNECTOR, undefined, { json: true });
+    await integrationInfo(CONNECTOR, undefined, {});
 
     expect(pickIntegrationIDMock.mock.calls[0][1]).toBe(CONNECTOR);
     expect(resourcesInstance.integration.connectors.info).toHaveBeenCalledWith("c1", expect.any(Array));
@@ -159,7 +167,7 @@ describe("integrationInfo", () => {
 
   // The picker draws on stdout, which `-` hands to the parser code.
   test("--payload-decoder-out - without an id fails instead of opening the picker", async () => {
-    await expect(integrationInfo(CONNECTOR, undefined, { payloadDecoderOut: "-", json: true })).rejects.toThrow(/json:missing_input/);
+    await expect(integrationInfo(CONNECTOR, undefined, { payloadDecoderOut: "-" })).rejects.toThrow(/missing_input/);
     expect(pickIntegrationIDMock).not.toHaveBeenCalled();
   });
 });

@@ -95,6 +95,17 @@ describe("integrationCreate", () => {
     expect(resourcesInstance.integration.connectors.create).not.toHaveBeenCalled();
   });
 
+  // The name prompt draws on stdout, which --json keeps for the result.
+  test("--json without a name fails instead of prompting", async () => {
+    await expect(integrationCreate(NETWORK, undefined, { json: true })).rejects.toThrow(/json:missing_input:Missing required input: name/);
+    expect(resourcesInstance.integration.networks.create).not.toHaveBeenCalled();
+  });
+
+  test("a connector under --json without --network fails instead of prompting", async () => {
+    await expect(integrationCreate(CONNECTOR, "Sensor", { json: true })).rejects.toThrow(/json:missing_input:Missing required input: network/);
+    expect(resourcesInstance.integration.connectors.create).not.toHaveBeenCalled();
+  });
+
   test("a missing decoder file fails before anything is created", async () => {
     await expect(integrationCreate(NETWORK, "LoRa", { payloadDecoder: join(directory, "missing.js"), json: true })).rejects.toThrow(/json:file_not_found/);
     expect(resourcesInstance.integration.networks.create).not.toHaveBeenCalled();

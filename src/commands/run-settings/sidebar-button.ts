@@ -3,7 +3,9 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { Resources } from "@tago-io/sdk";
 
-import { errorText, failWith, readRunSettings, saveRunSettings } from "./run-settings-lib.js";
+import { errorText, failWith } from "../../lib/command-helpers.js";
+import { parseWholeNumber } from "../../lib/parse-whole-number.js";
+import { readRunSettings, saveRunSettings } from "./run-settings-lib.js";
 
 /**
  * The `type` values the Admin writes, read back from a profile with one button
@@ -289,11 +291,6 @@ async function assertDashboardsExist(resources: Resources, buttons: SidebarButto
   }
 }
 
-/** A 1-based position typed by the user, or NaN. Digits only: Number() alone would also read "0x2", "2e0" and " 2 " as 2. */
-function parsePosition(text: string): number {
-  return /^\d+$/.test(text) ? Number(text) : Number.NaN;
-}
-
 /**
  * Finds a button by id, or by its 1-based position in `run-sidebar-list`.
  * The id is tried first, so an id made only of digits still resolves.
@@ -303,7 +300,7 @@ function resolveButtonIndex(buttons: SidebarButton[], reference: string, useJSON
   if (byId !== -1) {
     return byId;
   }
-  const position = parsePosition(reference);
+  const position = parseWholeNumber(reference);
   if (position >= 1 && position <= buttons.length) {
     return position - 1;
   }
@@ -333,7 +330,6 @@ export {
   isPlainObject,
   isSameButton,
   loadSidebar,
-  parsePosition,
   resolveButtonIndex,
   saveSidebar,
   toStoredType,

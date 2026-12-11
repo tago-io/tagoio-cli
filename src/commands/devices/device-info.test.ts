@@ -172,6 +172,20 @@ describe("deviceInfo", () => {
     expect(tableSpy).not.toHaveBeenCalled();
     expect(accountParamListMock).not.toHaveBeenCalled();
   });
+
+  // Device-token info returns payload_decoder too, so the token works where the id does.
+  test("--payload-decoder-out - reads the parser of a device looked up by token", async () => {
+    const code = "payload.push({ variable: 'b', value: 2 });\n";
+    accountInfoMock.mockRejectedValue(new Error("not found"));
+    deviceInfoMock.mockResolvedValue({ id: "dev-2", name: "By Token", tags: [], payload_decoder: Buffer.from(code).toString("base64") });
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const { deviceInfo } = await import("./device-info.js");
+    await deviceInfo("some-token", { environment: "dev", raw: false, json: false, tokens: false, payloadDecoderOut: "-" });
+
+    expect(stdoutSpy).toHaveBeenCalledTimes(1);
+    expect(stdoutSpy).toHaveBeenCalledWith(code);
+  });
 });
 
 describe("deviceInfo — not-found branch", () => {

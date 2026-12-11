@@ -1,8 +1,9 @@
+import { connectProfile, writeJSON } from "../../lib/command-helpers.js";
 import { infoMSG, writeStatus } from "../../lib/messages.js";
 import { countPayloadDecoderLines, STDOUT_TARGET, writePayloadDecoderOut } from "../../lib/payload-decoder.js";
 import { mapDate } from "../devices/device-list.js";
 import type { IntegrationKind, IntegrationRecord } from "./integration-kind.js";
-import { fetchIntegration, openResources, resolveIntegrationID, type CommonOptions } from "./integration-lib.js";
+import { fetchIntegration, resolveIntegrationID, type CommonOptions } from "./integration-lib.js";
 
 interface InfoOptions extends CommonOptions {
   /** File path, or `-` for standard output. */
@@ -39,7 +40,7 @@ function printSummary(item: IntegrationRecord): void {
  * the decoded parser, so the code can be edited and sent back with `*-edit`.
  */
 async function integrationInfo(kind: IntegrationKind, idArg: string | undefined, options: InfoOptions): Promise<void> {
-  const resources = openResources(options);
+  const resources = connectProfile(options);
   // The picker draws on stdout, which `-` hands to the parser code.
   const silent = options.silent || options.payloadDecoderOut === STDOUT_TARGET;
   const id = await resolveIntegrationID({ resources, kind, id: idArg, options: { ...options, silent } });
@@ -51,7 +52,8 @@ async function integrationInfo(kind: IntegrationKind, idArg: string | undefined,
   }
 
   if (options.json) {
-    process.stdout.write(`${JSON.stringify(item)}\n`);
+    // Left out like in device-info --json: --payload-decoder-out reads it, decoded.
+    writeJSON({ ...item, payload_decoder: undefined });
     return;
   }
 
@@ -60,4 +62,3 @@ async function integrationInfo(kind: IntegrationKind, idArg: string | undefined,
 }
 
 export { integrationInfo };
-export type { InfoOptions };

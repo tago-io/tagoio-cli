@@ -4,6 +4,7 @@ import { makeEnvironmentConfig } from "../../test-utils/mock-config.js";
 import { makeAccount } from "../../test-utils/mock-sdk.js";
 
 const getEnvironmentConfigMock = vi.fn();
+const writeStatusMock = vi.fn();
 const errorHandlerJSONMock = vi.fn((message: string, code?: string) => {
   throw new Error(`json:${code}:${message}`);
 });
@@ -26,6 +27,7 @@ vi.mock("../../lib/messages.js", () => ({
   }),
   errorHandlerJSON: errorHandlerJSONMock,
   successMSG: vi.fn(),
+  writeStatus: writeStatusMock,
 }));
 
 const { integrationList } = await import("./integration-list.js");
@@ -40,6 +42,7 @@ describe("integrationList", () => {
     getEnvironmentConfigMock.mockReset().mockReturnValue(makeEnvironmentConfig());
     stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     tableSpy = vi.spyOn(console, "table").mockImplementation(() => undefined);
+    writeStatusMock.mockClear();
   });
 
   afterEach(() => {
@@ -79,6 +82,22 @@ describe("integrationList", () => {
 
     expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual(list);
     expect(tableSpy).not.toHaveBeenCalled();
+  });
+
+  test("a full page says there may be more", async () => {
+    resourcesInstance.integration.networks.list.mockResolvedValue([{ id: "n1", name: "LoRa" }]);
+
+    await integrationList(NETWORK, { amount: 1 });
+
+    expect(String(writeStatusMock.mock.calls[0][0])).toContain("There may be more");
+  });
+
+  test("a short page has no hint", async () => {
+    resourcesInstance.integration.networks.list.mockResolvedValue([{ id: "n1", name: "LoRa" }]);
+
+    await integrationList(NETWORK, { amount: 2 });
+
+    expect(writeStatusMock).not.toHaveBeenCalled();
   });
 
   test("the connector table counts networks", async () => {

@@ -44,6 +44,7 @@ describe("integrationDelete", () => {
   beforeEach(() => {
     resourcesInstance = makeAccount();
     resourcesInstance.integration.connectors.list.mockResolvedValue([]);
+    resourcesInstance.devices.list.mockResolvedValue([]);
     getEnvironmentConfigMock.mockReset().mockReturnValue(makeEnvironmentConfig());
     writeStatusMock.mockClear();
     stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -89,7 +90,11 @@ describe("integrationDelete", () => {
     await integrationDelete(CONNECTOR, "c1", { yes: true, json: true });
 
     expect(resourcesInstance.integration.connectors.info).not.toHaveBeenCalled();
-    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({ id: "c1", deleted: true });
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({
+      id: "c1",
+      deleted: true,
+      still_used_by: { connectors: [], devices: [], truncated: false },
+    });
   });
 
   test("the API's refusal is reported as delete_failed", async () => {
@@ -120,12 +125,89 @@ describe("integrationDelete", () => {
     expect(resourcesInstance.integration.networks.delete).toHaveBeenCalledWith("n1");
   });
 
-  test("deleting a connector does not look for dependents", async () => {
+  // Devices keep the id of a deleted connector or network too.
+  test("deleting a connector names the devices still using it", async () => {
+    resourcesInstance.devices.list.mockResolvedValue([{ id: "d1", name: "Tank" }]);
     resourcesInstance.integration.connectors.delete.mockResolvedValue("Successfully Removed");
 
     await integrationDelete(CONNECTOR, "c1", { yes: true });
 
+    expect(resourcesInstance.devices.list.mock.calls[0][0]).toMatchObject({ filter: { connector: "c1" } });
     expect(resourcesInstance.integration.connectors.list).not.toHaveBeenCalled();
-    expect(writeStatusMock).not.toHaveBeenCalled();
+    expect(String(writeStatusMock.mock.calls[0][0])).toContain('Devices still using it: "Tank" [d1]');
+  });
+
+  test("--json -y lists the network's dependents in the result", async () => {
+    resourcesInstance.integration.connectors.list.mockResolvedValue([{ id: "c1", name: "Sensor", networks: ["n1"] }]);
+    resourcesInstance.devices.list.mockResolvedValue([{ id: "d1", name: "Tank" }]);
+    resourcesInstance.integration.networks.delete.mockResolvedValue("Successfully Removed");
+
+    await integrationDelete(NETWORK, "n1", { yes: true, json: true });
+
+    expect(resourcesInstance.devices.list.mock.calls[0][0]).toMatchObject({ filter: { network: "n1" } });
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({
+      id: "n1",
+      deleted: true,
+      still_used_by: { connectors: [{ id: "c1", name: "Sensor" }], devices: [{ id: "d1", name: "Tank" }], truncated: false },
+    });
+  });
+
+  test("the warning names five dependents and counts the rest", async () => {
+    const devices = Array.from({ length: 7 }, (_, index) => ({ id: `d${index}`, name: `Tank ${index}` }));
+    resourcesInstance.devices.list.mockResolvedValue(devices);
+    resourcesInstance.integration.connectors.delete.mockResolvedValue("Successfully Removed");
+
+    await integrationDelete(CONNECTOR, "c1", { yes: true });
+
+    const warning = String(writeStatusMock.mock.calls[0][0]);
+    expect(warning).toContain('"Tank 4" [d4] and 2 more.');
+    expect(warning).not.toContain("d5");
+  });
+
+  // A refused lookup is unknown, not "none": --json reports null so a script can tell the two apart.
+  test("a refused dependents lookup is reported and does not block the delete", async () => {
+    resourcesInstance.devices.list.mockRejectedValue("Authorization Denied");
+    resourcesInstance.integration.connectors.delete.mockResolvedValue("Successfully Removed");
+
+    await integrationDelete(CONNECTOR, "c1", { yes: true, json: true });
+
+    expect(resourcesInstance.integration.connectors.delete).toHaveBeenCalledWith("c1");
+    expect(String(writeStatusMock.mock.calls[0][0])).toContain("could not check which devices use it: Authorization Denied");
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0])).still_used_by).toEqual({ connectors: [], devices: null, truncated: false });
+  });
+
+  test("a lookup that reaches the limit is marked as truncated", async () => {
+    const devices = Array.from({ length: 1000 }, (_, index) => ({ id: `d${index}`, name: `Tank ${index}` }));
+    resourcesInstance.devices.list.mockResolvedValue(devices);
+    resourcesInstance.integration.connectors.delete.mockResolvedValue("Successfully Removed");
+
+    await integrationDelete(CONNECTOR, "c1", { yes: true, json: true });
+
+    expect(String(writeStatusMock.mock.calls[0][0])).toContain("The check stopped at 1000 items, so there may be more.");
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0])).still_used_by.truncated).toBe(true);
+  });
+
+  // The connector scan filters here, so a full page may hide a match past it.
+  test("a full connector scan marks the network's dependents as truncated", async () => {
+    const connectors = Array.from({ length: 1000 }, (_, index) => ({ id: `c${index}`, name: `Sensor ${index}`, networks: [index === 0 ? "n1" : "n2"] }));
+    resourcesInstance.integration.connectors.list.mockResolvedValue(connectors);
+    resourcesInstance.integration.networks.delete.mockResolvedValue("Successfully Removed");
+
+    await integrationDelete(NETWORK, "n1", { yes: true, json: true });
+
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0])).still_used_by).toEqual({
+      connectors: [{ id: "c0", name: "Sensor 0" }],
+      devices: [],
+      truncated: true,
+    });
+  });
+
+  test("the prompt reads only the item's id and name", async () => {
+    resourcesInstance.integration.connectors.info.mockResolvedValue({ id: "c1", name: "Sensor" });
+    prompts.inject([false]);
+
+    await integrationDelete(CONNECTOR, "c1", {});
+
+    expect(resourcesInstance.integration.connectors.info).toHaveBeenCalledWith("c1", ["id", "name"]);
   });
 });

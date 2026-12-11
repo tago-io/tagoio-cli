@@ -1,6 +1,6 @@
 import { infoMSG, writeStatus } from "../../lib/messages.js";
 import { ICON_HOST } from "../dashboard/dashboard-payload.js";
-import { connectProfile, writeJSON } from "./run-settings-lib.js";
+import { connectProfile, writeJSON } from "../../lib/command-helpers.js";
 import { type SidebarButton, isPlainObject, loadSidebar, typeLabel } from "./sidebar-button.js";
 
 interface IOptions {

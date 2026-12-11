@@ -1,6 +1,7 @@
 import { successMSG } from "../../lib/messages.js";
 import { type EmailTemplate, loadTemplates, requireTemplate, saveTemplates } from "./email-template-store.js";
-import { type ConfirmOptions, assertCanConfirm, confirmChange, connectProfile, requireInput, willPrompt, writeJSON } from "./run-settings-lib.js";
+import { type ConfirmOptions, assertCanConfirm, confirmChange, connectProfile, willPrompt, writeJSON } from "../../lib/command-helpers.js";
+import { requireInput } from "./run-settings-lib.js";
 
 interface IOptions extends ConfirmOptions {
   environment?: string;

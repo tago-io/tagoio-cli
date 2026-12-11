@@ -1,7 +1,8 @@
+import { connectProfile, errorText, failWith, writeJSON } from "../../lib/command-helpers.js";
 import { successMSG } from "../../lib/messages.js";
 import { resolvePayloadDecoderFlags } from "../../lib/payload-decoder.js";
 import type { IntegrationKind, IntegrationWrite } from "./integration-kind.js";
-import { errorText, failWith, openResources, resolveIntegrationID, type CommonOptions } from "./integration-lib.js";
+import { resolveIntegrationID, type CommonOptions } from "./integration-lib.js";
 
 interface EditOptions extends CommonOptions {
   name?: string;
@@ -33,7 +34,7 @@ function buildPatch(options: EditOptions): IntegrationWrite {
 }
 
 async function integrationEdit(kind: IntegrationKind, idArg: string | undefined, options: EditOptions): Promise<void> {
-  const resources = openResources(options);
+  const resources = connectProfile(options);
   // Flags are checked before the picker, so a bad flag fails without listing anything.
   const patch = buildPatch(options);
   if (Object.keys(patch).length === 0) {
@@ -47,11 +48,10 @@ async function integrationEdit(kind: IntegrationKind, idArg: string | undefined,
     .catch((error: unknown) => failWith(`Could not edit ${kind.noun} ${id}: ${errorText(error)}`, "edit_failed", options.json));
 
   if (options.json) {
-    process.stdout.write(`${JSON.stringify({ id, updated: true })}\n`);
+    writeJSON({ id, updated: true });
     return;
   }
   successMSG(`${kind.title} ${id} updated.`);
 }
 
 export { integrationEdit };
-export type { EditOptions };

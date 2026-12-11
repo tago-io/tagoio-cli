@@ -1,7 +1,8 @@
 import type { Resources } from "@tago-io/sdk";
 
 import { readInputFile } from "../../lib/read-input-file.js";
-import { failWith, readRunSettings, saveRunSettings } from "./run-settings-lib.js";
+import { failWith } from "../../lib/command-helpers.js";
+import { readRunSettings, saveRunSettings } from "./run-settings-lib.js";
 
 interface EmailTemplate {
   subject?: string;

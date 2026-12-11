@@ -2,7 +2,11 @@ import type { Resources } from "@tago-io/sdk";
 import prompts from "prompts";
 
 import type { IntegrationKind, IntegrationRecord } from "../commands/integrations/integration-kind.js";
-import { errorHandler } from "../lib/messages.js";
+import { errorText } from "../lib/command-helpers.js";
+import { errorHandler, writeStatus } from "../lib/messages.js";
+
+/** The picker lists this many; the user passes the ID for anything past it. */
+const PICKER_AMOUNT = 100;
 
 /**
  * @description Builds the autocomplete choices. Exported so the labelling is
@@ -19,10 +23,13 @@ function toIntegrationChoices(list: IntegrationRecord[]): { title: string; value
 async function pickIntegrationIDFromTagoIO(resources: Resources, kind: IntegrationKind): Promise<string> {
   const list = await kind
     .api(resources)
-    .list({ amount: 100 })
-    .catch((error: unknown) => errorHandler(`Could not list ${kind.noun}s: ${error instanceof Error ? error.message : String(error)}`));
+    .list({ amount: PICKER_AMOUNT })
+    .catch((error: unknown) => errorHandler(`Could not list ${kind.noun}s: ${errorText(error)}`));
   if (list.length === 0) {
     errorHandler(`This profile has no ${kind.noun}s of its own.`);
+  }
+  if (list.length === PICKER_AMOUNT) {
+    writeStatus(`Showing the first ${PICKER_AMOUNT} ${kind.noun}s. To pick another, pass its ID.`);
   }
 
   const { id } = await prompts({

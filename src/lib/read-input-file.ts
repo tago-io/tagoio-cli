@@ -1,6 +1,6 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 
-import { errorHandler, errorHandlerJSON } from "./messages.js";
+import { failWith } from "./command-helpers.js";
 
 interface ReadInputFileOptions {
   json?: boolean;
@@ -8,14 +8,6 @@ interface ReadInputFileOptions {
 
 const PIPE_RETRY_DELAY_MS = 20;
 const PIPE_CHUNK_BYTES = 64 * 1024;
-
-/** Shared with json-flag-source.ts, which reads files through this module. */
-function failWith(message: string, code: string, useJSON?: boolean): never {
-  if (useJSON) {
-    errorHandlerJSON(message, code);
-  }
-  errorHandler(`${code}: ${message}`);
-}
 
 /** Blocks the thread for a moment without spinning the CPU. */
 function pause(milliseconds: number): void {
@@ -74,5 +66,5 @@ function readInputFile(path: string, options: ReadInputFileOptions): string {
   return stats.isFile() ? readFileSync(path, "utf8") : readPipe(path);
 }
 
-export { failWith, readInputFile };
+export { readInputFile };
 export type { ReadInputFileOptions };

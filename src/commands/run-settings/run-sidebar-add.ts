@@ -1,7 +1,9 @@
 import { successMSG } from "../../lib/messages.js";
 import { parseIcon } from "../dashboard/dashboard-payload.js";
 import { buildTagPairs } from "../devices/device-edit.js";
-import { connectProfile, failWith, requireInput, writeJSON } from "./run-settings-lib.js";
+import { connectProfile, failWith, writeJSON } from "../../lib/command-helpers.js";
+import { parseWholeNumber } from "../../lib/parse-whole-number.js";
+import { requireInput } from "./run-settings-lib.js";
 import {
   type SidebarButton,
   type SidebarCondition,
@@ -11,7 +13,6 @@ import {
   generateButtonId,
   SIDEBAR_PLATFORMS,
   loadSidebar,
-  parsePosition,
   saveSidebar,
   toStoredType,
 } from "./sidebar-button.js";
@@ -118,7 +119,7 @@ function resolveInsertIndex(position: string | undefined, length: number, useJSO
   if (position === undefined) {
     return length;
   }
-  const parsed = parsePosition(position);
+  const parsed = parseWholeNumber(position);
   if (Number.isNaN(parsed) || parsed < 1 || parsed > length + 1) {
     failWith(`--position must be a whole number from 1 to ${length + 1}.`, "invalid_position", useJSON);
   }

@@ -9,7 +9,8 @@ import {
   requireTemplate,
   saveTemplates,
 } from "./email-template-store.js";
-import { connectProfile, failWith, requireInput, writeJSON } from "./run-settings-lib.js";
+import { connectProfile, failWith, writeJSON } from "../../lib/command-helpers.js";
+import { requireInput } from "./run-settings-lib.js";
 
 interface IOptions {
   environment?: string;

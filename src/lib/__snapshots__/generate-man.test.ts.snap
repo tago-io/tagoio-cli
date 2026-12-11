@@ -1513,14 +1513,14 @@ environment from config.js
 write the decoded payload decoder to a file, or to stdout with \\-
 .TP
 \\fB\\-\\-json\\fR
-return result as json
+return result as json, without prompts (requires the connector ID)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the connector ID)
 .PP
 .nf
-    \\-\\-json returns payload_decoder as the API stores it, in base64.
-    \\-\\-payload\\-decoder\\-out writes the decoded JavaScript and nothing else.
+    \\-\\-json leaves out the payload decoder. \\-\\-payload\\-decoder\\-out writes the
+    decoded JavaScript and nothing else.
 
 Example:
     $ tagoio connector\\-info 62151835435d540010b768c4
@@ -1546,7 +1546,7 @@ JavaScript file with the payload decoder
 do not prompt (requires every input as an argument or flag)
 .TP
 \\fB\\-\\-json\\fR
-return result as json
+return result as json, without prompts (requires every input as an argument or flag)
 .PP
 .nf
     The payload decoder is the parser that runs on every uplink. Pass the
@@ -1587,7 +1587,7 @@ clear the payload decoder
 do not prompt (requires the connector ID)
 .TP
 \\fB\\-\\-json\\fR
-return result as json
+return result as json, without prompts (requires the connector ID)
 .PP
 .nf
     The payload decoder is the parser that runs on every uplink. Pass the
@@ -1615,9 +1615,13 @@ skip the delete confirmation
 do not prompt (requires the connector ID)
 .TP
 \\fB\\-\\-json\\fR
-return result as json
+return result as json, without prompts (requires the connector ID and \\-y)
 .PP
 .nf
+    The API deletes a connector even while devices use it,
+    and they keep its ID. The command names them before it deletes, and
+    \\-\\-json lists them under still_used_by.
+
 Example:
     $ tagoio connector\\-delete 62151835435d540010b768c4
     $ tagoio connector\\-delete 62151835435d540010b768c4 \\-y
@@ -1660,14 +1664,14 @@ environment from config.js
 write the decoded payload decoder to a file, or to stdout with \\-
 .TP
 \\fB\\-\\-json\\fR
-return result as json
+return result as json, without prompts (requires the network ID)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the network ID)
 .PP
 .nf
-    \\-\\-json returns payload_decoder as the API stores it, in base64.
-    \\-\\-payload\\-decoder\\-out writes the decoded JavaScript and nothing else.
+    \\-\\-json leaves out the payload decoder. \\-\\-payload\\-decoder\\-out writes the
+    decoded JavaScript and nothing else.
 
 Example:
     $ tagoio network\\-info 62151835435d540010b768c4
@@ -1690,7 +1694,7 @@ JavaScript file with the payload decoder
 do not prompt (requires every input as an argument or flag)
 .TP
 \\fB\\-\\-json\\fR
-return result as json
+return result as json, without prompts (requires every input as an argument or flag)
 .PP
 .nf
     The payload decoder is the parser that runs on every uplink. Pass the
@@ -1726,7 +1730,7 @@ clear the payload decoder
 do not prompt (requires the network ID)
 .TP
 \\fB\\-\\-json\\fR
-return result as json
+return result as json, without prompts (requires the network ID)
 .PP
 .nf
     The payload decoder is the parser that runs on every uplink. Pass the
@@ -1754,12 +1758,12 @@ skip the delete confirmation
 do not prompt (requires the network ID)
 .TP
 \\fB\\-\\-json\\fR
-return result as json
+return result as json, without prompts (requires the network ID and \\-y)
 .PP
 .nf
-    The API deletes a network even while connectors use it, and those
-    connectors keep its ID. Move them to another network with connector\\-edit
-    \\-\\-network first.
+    The API deletes a network even while connectors or devices use it,
+    and they keep its ID. The command names them before it deletes, and
+    \\-\\-json lists them under still_used_by.
 
 Example:
     $ tagoio network\\-delete 62151835435d540010b768c4
