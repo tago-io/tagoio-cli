@@ -1,5 +1,6 @@
 import { infoMSG, successMSG } from "../../lib/messages.js";
-import { connectProfile, failWith, readRunSettings, saveRunSettings, writeJSON } from "./run-settings-lib.js";
+import { connectProfile, failWith, writeJSON } from "../../lib/command-helpers.js";
+import { readRunSettings, saveRunSettings } from "./run-settings-lib.js";
 import { isPlainObject } from "./sidebar-button.js";
 
 interface IOptions {

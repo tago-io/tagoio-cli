@@ -5,7 +5,8 @@ import type { Resources } from "@tago-io/sdk";
 import { type JSONFlagSource, readJSONFlagSource } from "../../lib/json-flag-source.js";
 import { infoMSG, successMSG } from "../../lib/messages.js";
 import { parseJSONFlag } from "../../lib/parse-json-flag.js";
-import { assertCanConfirm, confirmChange, connectProfile, requireInput, writeJSON } from "./run-settings-lib.js";
+import { assertCanConfirm, confirmChange, connectProfile, writeJSON } from "../../lib/command-helpers.js";
+import { requireInput } from "./run-settings-lib.js";
 import {
   type SidebarButton,
   assertDashboardsExist,

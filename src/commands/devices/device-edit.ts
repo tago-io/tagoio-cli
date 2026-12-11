@@ -2,6 +2,7 @@ import { Resources, type DeviceEditInfo, type DeviceInfo, type TagsObj } from "@
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
+import { resolvePayloadDecoderFlags } from "../../lib/payload-decoder.js";
 import { pickDeviceIDFromTagoIO } from "../../prompt/pick-device-id-from-tagoio.js";
 import { MISSING_REGEX_CODE, MISSING_REGEX_MESSAGE, assertRetentionInRange, usesChunks } from "./device-create.js";
 
@@ -15,12 +16,21 @@ interface IOptions {
   connector?: string;
   chunkRetention?: number;
   mutableRegex?: string;
+  payloadDecoder?: string;
+  removePayloadDecoder?: boolean;
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
   silent?: boolean;
   json?: boolean;
 }
+
+/**
+ * `DeviceEditInfo` offers `parse_function` for the device's own parser, but the
+ * API ignores it without an error. It takes `payload_decoder` in base64, the
+ * field `devices.info` returns, and the SDK type leaves that one out.
+ */
+type DeviceEditPatch = DeviceEditInfo & { payload_decoder?: string };
 
 interface OutputOptions {
   json?: boolean;
@@ -52,7 +62,7 @@ function mergeTags(existing: TagsObj[], incoming: TagsObj[]): TagsObj[] {
  * reports the result. `device-network` reuses this so both commands edit through
  * one code path.
  */
-async function applyDeviceEdit(resources: Resources, id: string, patch: DeviceEditInfo, options: OutputOptions = {}) {
+async function applyDeviceEdit(resources: Resources, id: string, patch: DeviceEditPatch, options: OutputOptions = {}): Promise<void> {
   await resources.devices.edit(id, patch).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     failWith(`Failed to edit device ${id}: ${message}`, "edit_failed", Boolean(options.json));
@@ -137,6 +147,8 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
   }
 
   assertLocalFlags(options);
+  // Read the file before the picker, so a wrong path fails without listing devices.
+  const payloadDecoder = resolvePayloadDecoderFlags(options.payloadDecoder, options.removePayloadDecoder, { json: options.json });
   const resources = new Resources({ token: config.profileToken, region: config.profileRegion });
 
   let id = idArg;
@@ -148,7 +160,7 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
   }
 
   // Build the patch from only the flags the user set.
-  const patch: DeviceEditInfo = {};
+  const patch: DeviceEditPatch = {};
   if (options.name !== undefined) {
     patch.name = options.name;
   }
@@ -166,6 +178,9 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
   }
   if (options.chunkRetention !== undefined) {
     patch.chunk_retention = options.chunkRetention;
+  }
+  if (payloadDecoder !== undefined) {
+    patch.payload_decoder = payloadDecoder;
   }
 
   const info = await readDeviceIfNeeded(resources, id, options);

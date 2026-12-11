@@ -2,7 +2,7 @@ import type { Resources } from "@tago-io/sdk";
 
 import { successMSG } from "../../lib/messages.js";
 import { type EmailTemplate, checkSubject, loadTemplates, readBodyFile, requireTemplate } from "./email-template-store.js";
-import { connectProfile, errorText, failWith, writeJSON } from "./run-settings-lib.js";
+import { connectProfile, errorText, failWith, writeJSON } from "../../lib/command-helpers.js";
 
 interface IOptions {
   environment?: string;

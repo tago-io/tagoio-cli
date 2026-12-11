@@ -1,6 +1,6 @@
 import { infoMSG, writeStatus } from "../../lib/messages.js";
 import { loadTemplates } from "./email-template-store.js";
-import { connectProfile, writeJSON } from "./run-settings-lib.js";
+import { connectProfile, writeJSON } from "../../lib/command-helpers.js";
 
 interface IOptions {
   environment?: string;

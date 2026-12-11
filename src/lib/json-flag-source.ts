@@ -1,4 +1,5 @@
-import { failWith, readInputFile } from "./read-input-file.js";
+import { failWith } from "./command-helpers.js";
+import { readInputFile } from "./read-input-file.js";
 
 interface JSONFlagSourceOptions {
   json?: boolean;

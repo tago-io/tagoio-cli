@@ -1,6 +1,8 @@
 import { infoMSG, successMSG } from "../../lib/messages.js";
-import { connectProfile, failWith, requireInput, writeJSON } from "./run-settings-lib.js";
-import { type SidebarButton, buttonName, buttonSummary, loadSidebar, parsePosition, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
+import { connectProfile, failWith, writeJSON } from "../../lib/command-helpers.js";
+import { parseWholeNumber } from "../../lib/parse-whole-number.js";
+import { requireInput } from "./run-settings-lib.js";
+import { type SidebarButton, buttonName, buttonSummary, loadSidebar, resolveButtonIndex, saveSidebar } from "./sidebar-button.js";
 
 interface IOptions {
   environment?: string;
@@ -10,7 +12,7 @@ interface IOptions {
 
 /** Turns the 1-based --to into an index within the current list. */
 function resolveTargetIndex(to: string | undefined, length: number, useJSON?: boolean): number {
-  const target = parsePosition(requireInput(to, "--to", useJSON));
+  const target = parseWholeNumber(requireInput(to, "--to", useJSON));
   if (Number.isNaN(target) || target < 1 || target > length) {
     failWith(`--to must be a whole number from 1 to ${length}.`, "invalid_position", useJSON);
   }

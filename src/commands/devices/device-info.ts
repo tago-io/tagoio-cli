@@ -2,10 +2,14 @@ import { Device, DeviceInfo, Resources } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, infoMSG } from "../../lib/messages.js";
+import { STDOUT_TARGET, writePayloadDecoderOut } from "../../lib/payload-decoder.js";
 import { pickDeviceIDFromTagoIO } from "../../prompt/pick-device-id-from-tagoio.js";
 import { mapDate, mapTags } from "./device-list.js";
 
-async function deviceInfo(idOrToken: string, options: { environment: string; raw: boolean; json: boolean; tokens: boolean }) {
+async function deviceInfo(
+  idOrToken: string,
+  options: { environment: string; raw: boolean; json: boolean; tokens: boolean; payloadDecoderOut?: string },
+): Promise<void> {
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     errorHandler("Environment not found");
@@ -13,6 +17,10 @@ async function deviceInfo(idOrToken: string, options: { environment: string; raw
 
   const resources = new Resources({ token: config.profileToken, region: config.profileRegion });
   if (!idOrToken) {
+    // The picker draws on stdout, which `-` hands to the parser code.
+    if (options.payloadDecoderOut === STDOUT_TARGET) {
+      errorHandler("Missing required input: ID/Token. Pass it when writing the payload decoder to stdout.");
+    }
     idOrToken = await pickDeviceIDFromTagoIO(resources);
   }
   let deviceInfo = await resources.devices.info(idOrToken).catch(() => null);
@@ -31,6 +39,11 @@ async function deviceInfo(idOrToken: string, options: { environment: string; raw
   }
 
   infoMSG(`Device Found: ${deviceInfo.name} [${deviceInfo.id}].`);
+  if (options.payloadDecoderOut !== undefined) {
+    const owner = `device "${deviceInfo.name}"`;
+    writePayloadDecoderOut({ stored: deviceInfo.payload_decoder, target: options.payloadDecoderOut, owner, json: options.json });
+    return;
+  }
   const paramList = await resources.devices.paramList(idOrToken);
 
   if (options.tokens) {
