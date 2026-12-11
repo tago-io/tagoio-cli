@@ -1,3 +1,7 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { makeEnvironmentConfig } from "../../test-utils/mock-config.js";
@@ -245,5 +249,36 @@ describe("deviceEdit", () => {
 
     expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-h", { network: "n", connector: "c" });
     expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({ id: "dev-h", updated: true });
+  });
+
+  // The API ignores `parse_function` without an error; `payload_decoder` in base64 is what it stores.
+  test("--payload-decoder sends the file as payload_decoder in base64", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "device-edit-"));
+    const path = join(directory, "parser.js");
+    writeFileSync(path, "payload.push({ variable: 'a', value: 1 });\n");
+    resourcesInstance.devices.edit.mockResolvedValue("updated");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-p", { payloadDecoder: path } as never);
+
+    const encoded = Buffer.from("payload.push({ variable: 'a', value: 1 });\n").toString("base64");
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-p", { payload_decoder: encoded });
+  });
+
+  test("--remove-payload-decoder clears it", async () => {
+    resourcesInstance.devices.edit.mockResolvedValue("updated");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-p", { removePayloadDecoder: true } as never);
+
+    expect(resourcesInstance.devices.edit).toHaveBeenCalledWith("dev-p", { payload_decoder: "" });
+  });
+
+  test("a missing decoder file fails before the device picker", async () => {
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit(undefined, { payloadDecoder: "/no/such/parser.js", json: true } as never)).rejects.toThrow(/json:/);
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.stringContaining("/no/such/parser.js"), "file_not_found");
+    expect(pickDeviceIDMock).not.toHaveBeenCalled();
   });
 });

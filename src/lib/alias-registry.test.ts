@@ -102,6 +102,17 @@ const EXPECTED_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["device-param", "dv-prm"],
   ["device-type", "dv-tp"],
   ["device-copy", "dv-cp"],
+  // Connectors and networks
+  ["connector-list", "cn-ls"],
+  ["connector-info", "cn-nf"],
+  ["connector-create", "cn-crt"],
+  ["connector-edit", "cn-ed"],
+  ["connector-delete", "cn-dlt"],
+  ["network-list", "nw-ls"],
+  ["network-info", "nw-nf"],
+  ["network-create", "nw-crt"],
+  ["network-edit", "nw-ed"],
+  ["network-delete", "nw-dlt"],
   // Entities
   ["entity-list", "en-ls"],
   ["entity-info", "en-nf"],

@@ -142,6 +142,36 @@ describe("deviceInfo", () => {
     await deviceInfo("some-token", { environment: "dev", raw: false, json: false, tokens: false });
     expect(deviceInfoMock).toHaveBeenCalled();
   });
+
+  // The picker draws on stdout, which `-` hands to the parser code.
+  test("--payload-decoder-out - without an id fails instead of opening the picker", async () => {
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => {
+      throw new Error("__exit");
+    }) as never);
+
+    const { deviceInfo } = await import("./device-info.js");
+    await expect(deviceInfo("", { environment: "dev", raw: false, json: false, tokens: false, payloadDecoderOut: "-" })).rejects.toThrow("__exit");
+
+    expect(pickDeviceIDFromTagoIOMock).not.toHaveBeenCalled();
+    expect(String(stderrSpy.mock.calls[0][0])).toContain("Missing required input: ID/Token");
+    exitSpy.mockRestore();
+  });
+
+  test("--payload-decoder-out - writes only the decoded parser, without the table", async () => {
+    const code = "payload.push({ variable: 'a', value: 1 });\n";
+    accountInfoMock.mockResolvedValue({ id: "dev-1", name: "Test", tags: [], payload_decoder: Buffer.from(code).toString("base64") });
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const tableSpy = vi.spyOn(console, "table").mockImplementation(() => undefined);
+
+    const { deviceInfo } = await import("./device-info.js");
+    await deviceInfo("dev-1", { environment: "dev", raw: false, json: false, tokens: false, payloadDecoderOut: "-" });
+
+    expect(stdoutSpy).toHaveBeenCalledTimes(1);
+    expect(stdoutSpy).toHaveBeenCalledWith(code);
+    expect(tableSpy).not.toHaveBeenCalled();
+    expect(accountParamListMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("deviceInfo — not-found branch", () => {

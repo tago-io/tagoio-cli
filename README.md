@@ -103,7 +103,7 @@ List of commands of the CLI
 | **Devices** | |
 | dv-crt, device-create [name] | create a new device. |
 | dv-dlt, device-delete [ID/Token] | permanently delete a device and all its data. |
-| dv-ed, device-edit [ID/Token] | edit a device's name, tags, status, network/connector, retention, or hybrid regex. |
+| dv-ed, device-edit [ID/Token] | edit a device's name, tags, status, network/connector, retention, hybrid regex, or payload decoder. |
 | dv-tkn, device-token [ID/Token] | manage device tokens: create, delete, or list. |
 | dv-prm, device-param [ID/Token] | manage device configuration parameters: set, delete, or list. |
 | inspect, device-inspector [ID/Token] | connect to your Device Live Inspector |
@@ -114,6 +114,20 @@ List of commands of the CLI
 | nc, device-network [ID/Token] | change the device network and/or connector |
 | dv-tp, device-type [ID/Token] | change the bucket type to immutable or mutable |
 | dv-cp, device-copy | copy data from one device to another |
+| | |
+| **Connectors** | |
+| cn-ls, connector-list | list the profile's own connectors, or the public catalog too. |
+| cn-nf, connector-info [ID] | get information about a connector, or write its payload decoder to a file. |
+| cn-crt, connector-create [name] | create a connector, optionally with its payload decoder. |
+| cn-ed, connector-edit [ID] | edit a connector's name, description, networks or payload decoder. |
+| cn-dlt, connector-delete [ID] | permanently delete a connector. |
+| | |
+| **Networks** | |
+| nw-ls, network-list | list the profile's own networks, or the public catalog too. |
+| nw-nf, network-info [ID] | get information about a network, or write its payload decoder to a file. |
+| nw-crt, network-create [name] | create a network, optionally with its payload decoder. |
+| nw-ed, network-edit [ID] | edit a network's name, description or payload decoder. |
+| nw-dlt, network-delete [ID] | permanently delete a network. |
 | | |
 | **Dashboards** | |
 | db-ls, dashboard-list | get the list of dashboards. |

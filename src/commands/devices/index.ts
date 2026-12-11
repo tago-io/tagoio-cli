@@ -90,7 +90,7 @@ Example:
   program
     .command("device-edit")
     .alias("dv-ed")
-    .description("edit a device's name, tags, status, network/connector, retention, or hybrid regex.")
+    .description("edit a device's name, tags, status, network/connector, retention, hybrid regex, or payload decoder.")
     .argument("[ID/Token]", "ID/Token of your device")
     .option("--env, --environment [environment]", "environment from config.js")
     .option("-n, --name <name>", "new device name")
@@ -105,6 +105,8 @@ Example:
       handleNumber,
     )
     .option("--mutable-regex <regex>", "regex for variables kept on the mutable side (hybrid devices only, and only while the device has no data)")
+    .option("--payload-decoder <file>", "JavaScript file with the device's own payload decoder")
+    .option("--remove-payload-decoder", "clear the device's own payload decoder")
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
     .option("--merge-tags", "merge given tags into existing ones (default: replace the tag set)")
@@ -119,6 +121,10 @@ Example:
     $ tagoio device-edit 62151835435d540010b768c4 --name "New Name"
     $ tagoio device-edit 62151835435d540010b768c4 -k type -v sensor --merge-tags
     $ tagoio device-edit 62151835435d540010b768c4 --mutable-regex "^status$"
+    $ tagoio device-edit 62151835435d540010b768c4 --payload-decoder parser.js
+
+    The device's own payload decoder runs after the connector's. Read it back
+    with device-info --payload-decoder-out.
        `,
     );
 
@@ -196,13 +202,15 @@ Example:
     .option("--json", "return json list")
     .option("--raw", "get object the same as stored")
     .option("-t, --tokens", "get tokens")
+    .option("--payload-decoder-out <file>", "write the device's decoded payload decoder to a file, or to stdout with -")
     .action(deviceInfo)
     .addHelpText(
       "after",
       `
 
 Example:
-    $ tagoio device-info 62151835435d540010b768c4`,
+    $ tagoio device-info 62151835435d540010b768c4
+    $ tagoio device-info 62151835435d540010b768c4 --payload-decoder-out parser.js`,
     );
 
   program

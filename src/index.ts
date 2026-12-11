@@ -14,6 +14,7 @@ import { dictionaryCommands } from "./commands/dictionaries/index.js";
 import { deviceCommands } from "./commands/devices/index.js";
 import { entityCommands } from "./commands/entities/index.js";
 import { filesCommands } from "./commands/files/index.js";
+import { integrationCommands } from "./commands/integrations/index.js";
 import { listEnvironment } from "./commands/list-env.js";
 import { tagoLogin } from "./commands/login.js";
 import { profileCommands } from "./commands/profile/index.js";
@@ -169,6 +170,7 @@ Example:
   accessManagementCommands(program);
   sqlCommands(program);
   deviceCommands(program);
+  integrationCommands(program);
   dashboardCommands(program);
   widgetCommands(program);
   entityCommands(program);

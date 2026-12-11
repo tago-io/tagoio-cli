@@ -1168,7 +1168,7 @@ Example:
     $ tagoio device\\-delete 62151835435d540010b768c4 \\-y
 .fi
 .SS device\\-edit [ID/Token]
-edit a device's name, tags, status, network/connector, retention, or hybrid regex.
+edit a device's name, tags, status, network/connector, retention, hybrid regex, or payload decoder.
 .TP
 \\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
 environment from config.js
@@ -1197,6 +1197,12 @@ chunks to retain; max by period: day 31, week 26, month/quarter 36 (immutable an
 \\fB\\-\\-mutable\\-regex\\fR \\fI<regex>\\fR
 regex for variables kept on the mutable side (hybrid devices only, and only while the device has no data)
 .TP
+\\fB\\-\\-payload\\-decoder\\fR \\fI<file>\\fR
+JavaScript file with the device's own payload decoder
+.TP
+\\fB\\-\\-remove\\-payload\\-decoder\\fR
+clear the device's own payload decoder
+.TP
 \\fB\\-k\\fR, \\fB\\-\\-tagkey\\fR \\fI[key]\\fR
 tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 .TP
@@ -1217,6 +1223,10 @@ Example:
     $ tagoio device\\-edit 62151835435d540010b768c4 \\-\\-name "New Name"
     $ tagoio device\\-edit 62151835435d540010b768c4 \\-k type \\-v sensor \\-\\-merge\\-tags
     $ tagoio device\\-edit 62151835435d540010b768c4 \\-\\-mutable\\-regex "^status$"
+    $ tagoio device\\-edit 62151835435d540010b768c4 \\-\\-payload\\-decoder parser.js
+
+    The device's own payload decoder runs after the connector's. Read it back
+    with device\\-info \\-\\-payload\\-decoder\\-out.
 .fi
 .SS device\\-token [ID/Token]
 manage device tokens: create, delete, or list.
@@ -1301,10 +1311,14 @@ get object the same as stored
 .TP
 \\fB\\-t\\fR, \\fB\\-\\-tokens\\fR
 get tokens
+.TP
+\\fB\\-\\-payload\\-decoder\\-out\\fR \\fI<file>\\fR
+write the device's decoded payload decoder to a file, or to stdout with \\-
 .PP
 .nf
 Example:
     $ tagoio device\\-info 62151835435d540010b768c4
+    $ tagoio device\\-info 62151835435d540010b768c4 \\-\\-payload\\-decoder\\-out parser.js
 .fi
 .SS device\\-list
 get the list of devices.
@@ -1461,6 +1475,295 @@ environment from config.js
 Example:
    $ tagoio device\\-copy
    $ tagoio device\\-copy \\-\\-to 62151835435d540010b768c4 \\-\\-from 78151835435d540010b768c4
+.fi
+.SS connector\\-list
+list the profile's own connectors, or the public catalog too.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-n\\fR, \\fB\\-\\-name\\fR \\fI<name>\\fR
+partial name of the connector
+.TP
+\\fB\\-\\-public\\fR
+include public connectors from the TagoIO catalog
+.TP
+\\fB\\-\\-amount\\fR \\fI<number>\\fR
+how many connectors to fetch (default: 100)
+.TP
+\\fB\\-\\-json\\fR
+return json list
+.PP
+.nf
+    Public connectors from the TagoIO catalog are left out unless \\-\\-public
+    is passed.
+
+Example:
+    $ tagoio connector\\-list
+    $ tagoio connector\\-list \\-\\-name lora \\-\\-json
+    $ tagoio connector\\-list \\-\\-public \\-\\-name lora
+.fi
+.SS connector\\-info [ID]
+get information about a connector, or write its payload decoder to a file.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-payload\\-decoder\\-out\\fR \\fI<file>\\fR
+write the decoded payload decoder to a file, or to stdout with \\-
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the connector ID)
+.PP
+.nf
+    \\-\\-json returns payload_decoder as the API stores it, in base64.
+    \\-\\-payload\\-decoder\\-out writes the decoded JavaScript and nothing else.
+
+Example:
+    $ tagoio connector\\-info 62151835435d540010b768c4
+    $ tagoio connector\\-info 62151835435d540010b768c4 \\-\\-payload\\-decoder\\-out parser.js
+    $ tagoio connector\\-info 62151835435d540010b768c4 \\-\\-payload\\-decoder\\-out \\- | less
+.fi
+.SS connector\\-create [name]
+create a connector, optionally with its payload decoder.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-description\\fR \\fI<text>\\fR
+description of the connector
+.TP
+\\fB\\-\\-network\\fR \\fI<id>\\fR
+network the connector runs on; repeat for more than one (default: [])
+.TP
+\\fB\\-\\-payload\\-decoder\\fR \\fI<file>\\fR
+JavaScript file with the payload decoder
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires every input as an argument or flag)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The payload decoder is the parser that runs on every uplink. Pass the
+    JavaScript file with \\-\\-payload\\-decoder. Read it back with the info command
+    and \\-\\-payload\\-decoder\\-out, edit it, and send it again.
+
+    \\-\\-payload\\-decoder /dev/stdin reads the code from a pipe. A pipe leaves no
+    terminal for prompts, so pass the name or ID and every other input too.
+
+    A connector needs at least one network.
+
+Example:
+    $ tagoio connector\\-create "My Connector" \\-\\-network 62151835435d540010b768c4
+    $ tagoio connector\\-create "My Connector" \\-\\-network 62151835435d540010b768c4 \\-\\-payload\\-decoder parser.js
+.fi
+.SS connector\\-edit [ID]
+edit a connector's name, description, networks or payload decoder.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-n\\fR, \\fB\\-\\-name\\fR \\fI<name>\\fR
+new connector name
+.TP
+\\fB\\-\\-description\\fR \\fI<text>\\fR
+new connector description
+.TP
+\\fB\\-\\-network\\fR \\fI<id>\\fR
+network the connector runs on; repeat for more than one. Replaces the current list (default: [])
+.TP
+\\fB\\-\\-payload\\-decoder\\fR \\fI<file>\\fR
+JavaScript file with the new payload decoder
+.TP
+\\fB\\-\\-remove\\-payload\\-decoder\\fR
+clear the payload decoder
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the connector ID)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The payload decoder is the parser that runs on every uplink. Pass the
+    JavaScript file with \\-\\-payload\\-decoder. Read it back with the info command
+    and \\-\\-payload\\-decoder\\-out, edit it, and send it again.
+
+    \\-\\-payload\\-decoder /dev/stdin reads the code from a pipe. A pipe leaves no
+    terminal for prompts, so pass the name or ID and every other input too.
+
+Example:
+    $ tagoio connector\\-edit 62151835435d540010b768c4 \\-\\-payload\\-decoder parser.js
+    $ tagoio connector\\-edit 62151835435d540010b768c4 \\-\\-name "New Name"
+    $ tagoio connector\\-edit 62151835435d540010b768c4 \\-\\-remove\\-payload\\-decoder
+.fi
+.SS connector\\-delete [ID]
+permanently delete a connector.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-y\\fR, \\fB\\-\\-yes\\fR
+skip the delete confirmation
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the connector ID)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+Example:
+    $ tagoio connector\\-delete 62151835435d540010b768c4
+    $ tagoio connector\\-delete 62151835435d540010b768c4 \\-y
+.fi
+.SS network\\-list
+list the profile's own networks, or the public catalog too.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-n\\fR, \\fB\\-\\-name\\fR \\fI<name>\\fR
+partial name of the network
+.TP
+\\fB\\-\\-public\\fR
+include public networks from the TagoIO catalog
+.TP
+\\fB\\-\\-amount\\fR \\fI<number>\\fR
+how many networks to fetch (default: 100)
+.TP
+\\fB\\-\\-json\\fR
+return json list
+.PP
+.nf
+    Public networks from the TagoIO catalog are left out unless \\-\\-public
+    is passed. A connector often runs on a catalog network: find its ID with
+    network\\-list \\-\\-public \\-\\-name <name>.
+
+Example:
+    $ tagoio network\\-list
+    $ tagoio network\\-list \\-\\-name lora \\-\\-json
+    $ tagoio network\\-list \\-\\-public \\-\\-name lora
+.fi
+.SS network\\-info [ID]
+get information about a network, or write its payload decoder to a file.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-payload\\-decoder\\-out\\fR \\fI<file>\\fR
+write the decoded payload decoder to a file, or to stdout with \\-
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the network ID)
+.PP
+.nf
+    \\-\\-json returns payload_decoder as the API stores it, in base64.
+    \\-\\-payload\\-decoder\\-out writes the decoded JavaScript and nothing else.
+
+Example:
+    $ tagoio network\\-info 62151835435d540010b768c4
+    $ tagoio network\\-info 62151835435d540010b768c4 \\-\\-payload\\-decoder\\-out parser.js
+    $ tagoio network\\-info 62151835435d540010b768c4 \\-\\-payload\\-decoder\\-out \\- | less
+.fi
+.SS network\\-create [name]
+create a network, optionally with its payload decoder.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-description\\fR \\fI<text>\\fR
+description of the network
+.TP
+\\fB\\-\\-payload\\-decoder\\fR \\fI<file>\\fR
+JavaScript file with the payload decoder
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires every input as an argument or flag)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The payload decoder is the parser that runs on every uplink. Pass the
+    JavaScript file with \\-\\-payload\\-decoder. Read it back with the info command
+    and \\-\\-payload\\-decoder\\-out, edit it, and send it again.
+
+    \\-\\-payload\\-decoder /dev/stdin reads the code from a pipe. A pipe leaves no
+    terminal for prompts, so pass the name or ID and every other input too.
+
+Example:
+    $ tagoio network\\-create "My Network"
+    $ tagoio network\\-create "My Network" \\-\\-payload\\-decoder parser.js
+.fi
+.SS network\\-edit [ID]
+edit a network's name, description or payload decoder.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-n\\fR, \\fB\\-\\-name\\fR \\fI<name>\\fR
+new network name
+.TP
+\\fB\\-\\-description\\fR \\fI<text>\\fR
+new network description
+.TP
+\\fB\\-\\-payload\\-decoder\\fR \\fI<file>\\fR
+JavaScript file with the new payload decoder
+.TP
+\\fB\\-\\-remove\\-payload\\-decoder\\fR
+clear the payload decoder
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the network ID)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The payload decoder is the parser that runs on every uplink. Pass the
+    JavaScript file with \\-\\-payload\\-decoder. Read it back with the info command
+    and \\-\\-payload\\-decoder\\-out, edit it, and send it again.
+
+    \\-\\-payload\\-decoder /dev/stdin reads the code from a pipe. A pipe leaves no
+    terminal for prompts, so pass the name or ID and every other input too.
+
+Example:
+    $ tagoio network\\-edit 62151835435d540010b768c4 \\-\\-payload\\-decoder parser.js
+    $ tagoio network\\-edit 62151835435d540010b768c4 \\-\\-name "New Name"
+    $ tagoio network\\-edit 62151835435d540010b768c4 \\-\\-remove\\-payload\\-decoder
+.fi
+.SS network\\-delete [ID]
+permanently delete a network.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-y\\fR, \\fB\\-\\-yes\\fR
+skip the delete confirmation
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the network ID)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The API deletes a network even while connectors use it, and those
+    connectors keep its ID. Move them to another network with connector\\-edit
+    \\-\\-network first.
+
+Example:
+    $ tagoio network\\-delete 62151835435d540010b768c4
+    $ tagoio network\\-delete 62151835435d540010b768c4 \\-y
 .fi
 .SS dashboard\\-list
 get the list of dashboards.
