@@ -69,7 +69,7 @@ describe("runEmailTemplateList", () => {
     expect(writeStatusMock).toHaveBeenCalledWith("  password_recover  Password Recovery");
   });
 
-  test("a Run without templates prints an empty list", async () => {
+  test("TagoRUN without templates prints an empty list", async () => {
     resourcesInstance.run.info.mockResolvedValue({});
     const { runEmailTemplateList } = await import("./run-email-template-list.js");
     await runEmailTemplateList({ json: true });

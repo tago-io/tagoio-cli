@@ -60,7 +60,7 @@ describe("email template store", () => {
     vi.restoreAllMocks();
   });
 
-  test("loadTemplates returns an empty object when the Run has none", async () => {
+  test("loadTemplates returns an empty object when TagoRUN has none", async () => {
     resourcesInstance.run.info.mockResolvedValue({});
     const { loadTemplates } = await import("./email-template-store.js");
 

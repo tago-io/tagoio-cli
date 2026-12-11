@@ -36,6 +36,13 @@ function requireTemplate(templates: EmailTemplates, key: string, useJSON?: boole
   return templates[key];
 }
 
+/** Refuses an empty --subject: the email would go out with no subject line. */
+function checkSubject(subject: string | undefined, useJSON?: boolean): void {
+  if (subject !== undefined && !subject.trim()) {
+    failWith("--subject cannot be empty.", "invalid_subject", useJSON);
+  }
+}
+
 /** Reads a template body file and refuses an empty one. */
 function readBodyFile(path: string, useJSON?: boolean): string {
   const body = readInputFile(path, { json: useJSON });
@@ -45,5 +52,5 @@ function readBodyFile(path: string, useJSON?: boolean): string {
   return body;
 }
 
-export { hasTemplate, loadTemplates, readBodyFile, requireTemplate, saveTemplates };
+export { checkSubject, hasTemplate, loadTemplates, readBodyFile, requireTemplate, saveTemplates };
 export type { EmailTemplate, EmailTemplates };

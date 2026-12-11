@@ -10,7 +10,7 @@ import { buildPopulatedProgram } from "./generate-man.js";
  *
  * The scheme is a family prefix plus a 2-3 character verb: ls, nf, crt, ed,
  * dlt, cp, dt, sch, on, off, lng, tbl, rev, run, tkn, prm, tp, up, dl, url,
- * mv, rn, dp, pl, imp, add, rm, tst. It saves about seven characters per
+ * mv, rn, dp, pl, imp, add, rm, tst, lyt. It saves about seven characters per
  * command, which is what makes an alias worth typing at all.
  *
  * The twelve single-word aliases at the end predate the scheme and ship in the
@@ -51,6 +51,7 @@ const EXPECTED_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["run-sidebar-add", "rs-add"],
   ["run-sidebar-remove", "rs-rm"],
   ["run-sidebar-move", "rs-mv"],
+  ["run-sidebar-layout", "rs-lyt"],
   ["run-email-template-list", "ret-ls"],
   ["run-email-template-info", "ret-nf"],
   ["run-email-template-edit", "ret-ed"],

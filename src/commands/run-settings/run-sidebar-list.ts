@@ -1,6 +1,7 @@
 import { infoMSG, writeStatus } from "../../lib/messages.js";
+import { ICON_HOST } from "../dashboard/dashboard-payload.js";
 import { connectProfile, writeJSON } from "./run-settings-lib.js";
-import { type SidebarButton, loadSidebar, typeLabel } from "./sidebar-button.js";
+import { type SidebarButton, isPlainObject, loadSidebar, typeLabel } from "./sidebar-button.js";
 
 interface IOptions {
   environment?: string;
@@ -8,14 +9,14 @@ interface IOptions {
 }
 
 const MAX_TARGET_WIDTH = 60;
-const HEADERS = ["#", "Text", "Action", "Target", "Platform", "Conditions", "New line", "ID"];
+const HEADERS = ["#", "Text", "Action", "Target", "Icon", "Platform", "Conditions", "New line", "Hidden", "ID"];
 
 function asText(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
 /** Where the button leads. Legacy buttons carry an `href` instead of a value. */
-function describeTarget(button: SidebarButton): string {
+function describeTarget(button: Record<string, unknown>): string {
   const target = asText(button.value) || asText(button.href);
   if (target.length <= MAX_TARGET_WIDTH) {
     return target;
@@ -23,16 +24,30 @@ function describeTarget(button: SidebarButton): string {
   return `${target.slice(0, MAX_TARGET_WIDTH - 3)}...`;
 }
 
-function toRow(button: SidebarButton, index: number): string[] {
+/** The icon's name for an icon from the Admin's sets (`<ICON_HOST>/<name>.svg`), "custom" for any other URL. */
+function describeIcon(button: Record<string, unknown>): string {
+  const url = asText(button.iconUrl);
+  if (!url) {
+    return "";
+  }
+  const setIcon = url.match(/^(.+)\/([^/]+)\.svg$/);
+  return setIcon && setIcon[1] === ICON_HOST ? setIcon[2] : "custom";
+}
+
+function toRow(entry: SidebarButton, index: number): string[] {
+  // The API stores anything in the list, even null; such an entry shows as an empty row.
+  const button: Record<string, unknown> = isPlainObject(entry) ? entry : {};
   return [
     String(index + 1),
     // The API stores buttons without text or type, so every cell tolerates a missing field.
     asText(button.text),
     typeof button.type === "string" ? typeLabel(button.type) : "?",
     describeTarget(button),
+    describeIcon(button),
     asText(button.platform_visibility) || "all",
     String(Array.isArray(button.conditions) ? button.conditions.length : 0),
     button.isInNewLine ? "yes" : "no",
+    button.starts_hidden === true ? "yes" : "no",
     asText(button.id),
   ];
 }

@@ -1,14 +1,14 @@
 import { successMSG } from "../../lib/messages.js";
+import { parseIcon } from "../dashboard/dashboard-payload.js";
 import { buildTagPairs } from "../devices/device-edit.js";
 import { connectProfile, failWith, requireInput, writeJSON } from "./run-settings-lib.js";
 import {
   type SidebarButton,
   type SidebarCondition,
   assertDashboardsExist,
+  CLI_TYPES,
   findButtonProblem,
   generateButtonId,
-  DISABLED_TYPE_NAME,
-  SIDEBAR_BUTTON_TYPES,
   SIDEBAR_PLATFORMS,
   loadSidebar,
   parsePosition,
@@ -23,16 +23,15 @@ interface IOptions {
   value?: string;
   color?: string;
   icon?: string;
+  background?: string;
   platform?: string;
   newLine?: boolean;
+  startsHidden?: boolean;
   position?: string;
   tagkey?: string[];
   tagvalue?: string[];
   json?: boolean;
 }
-
-/** The --type values in CLI terms: "disabled" stands for the stored "". */
-const CLI_TYPES: readonly string[] = SIDEBAR_BUTTON_TYPES.map((type) => type || DISABLED_TYPE_NAME);
 
 /** Checks --platform here, so the error names the flag and not the stored field. */
 function resolvePlatform(platform: string | undefined, useJSON?: boolean): string {
@@ -64,17 +63,30 @@ function toConditions(options: IOptions): SidebarCondition[] {
   return buildTagPairs(keys, values).map(({ key, value }) => ({ tag_key: key, tag_value: value }));
 }
 
-/** The flags the user may leave out. Absent flags stay absent, as the Admin leaves them. */
-function optionalFields(options: IOptions): Record<string, unknown> {
+/** How the button looks: icon, its color and background, and whether it starts hidden. */
+function appearanceFields(options: IOptions): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
-  if (options.value !== undefined) {
-    fields.value = options.value;
-  }
   if (options.color) {
     fields.color = options.color;
   }
-  if (options.icon) {
-    fields.iconUrl = options.icon;
+  if (options.icon !== undefined) {
+    // Same picker as dashboard icons: a name from any icon set, or an https URL.
+    fields.iconUrl = parseIcon({ icon: options.icon, json: options.json })?.url;
+  }
+  if (options.background) {
+    fields.iconBackground = options.background;
+  }
+  if (options.startsHidden) {
+    fields.starts_hidden = true;
+  }
+  return fields;
+}
+
+/** The flags the user may leave out. Absent flags stay absent, as the Admin leaves them. */
+function optionalFields(options: IOptions): Record<string, unknown> {
+  const fields: Record<string, unknown> = { ...appearanceFields(options) };
+  if (options.value !== undefined) {
+    fields.value = options.value;
   }
   const conditions = toConditions(options);
   if (conditions.length > 0) {
