@@ -17,6 +17,7 @@ vi.mock("../../lib/messages.js", () => ({
 vi.mock("node:fs", () => ({
   existsSync: existsSyncMock,
   readFileSync: readFileSyncMock,
+  statSync: vi.fn(() => ({ isDirectory: () => false, isFile: () => true })),
 }));
 
 const PERMISSION = { effect: "allow", action: ["access"], resource: ["device"] };

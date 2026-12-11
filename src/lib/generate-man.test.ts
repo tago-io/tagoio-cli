@@ -59,6 +59,8 @@ describe("generateManPage", () => {
     expect(roff).toContain(".SS dict\\-list");
     expect(roff).toContain(".SS secret\\-list");
     expect(roff).toContain(".SS run\\-user\\-list");
+    expect(roff).toContain(".SS run\\-sidebar\\-list");
+    expect(roff).toContain(".SS run\\-email\\-template\\-edit [key]");
     expect(roff).toContain(".SS analysis\\-list");
     expect(roff).toContain(".SS access\\-management\\-list");
     expect(roff).toContain(".SS sql\\-list");

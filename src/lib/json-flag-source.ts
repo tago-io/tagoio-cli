@@ -1,6 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
-
-import { errorHandler, errorHandlerJSON } from "./messages.js";
+import { failWith, readInputFile } from "./read-input-file.js";
 
 interface JSONFlagSourceOptions {
   json?: boolean;
@@ -12,21 +10,10 @@ interface JSONFlagSource {
   label: string;
 }
 
-function failWith(message: string, code: string, useJSON?: boolean): never {
-  if (useJSON) {
-    errorHandlerJSON(message, code);
-  }
-  errorHandler(`${code}: ${message}`);
-}
-
 /**
  * @description Resolves a JSON flag that may arrive inline (`--flag '<json>'`)
  * or from a file (`--flag-file path`). Returns `undefined` when neither was
- * given.
- *
- * The `existsSync` guard is deliberate: a bare `readFileSync` on a wrong path
- * escapes as an unhandled Node ENOENT with a stack trace instead of a CLI
- * error.
+ * given. A wrong path or a directory fails as a CLI error (see `readInputFile`).
  */
 function readJSONFlagSource(inline: string | undefined, file: string | undefined, flag: string, options: JSONFlagSourceOptions): JSONFlagSource | undefined {
   if (inline !== undefined && file !== undefined) {
@@ -41,11 +28,7 @@ function readJSONFlagSource(inline: string | undefined, file: string | undefined
     return undefined;
   }
 
-  if (!existsSync(file)) {
-    failWith(`File not found: ${file}`, "file_not_found", options.json);
-  }
-
-  return { raw: readFileSync(file, "utf8"), label: file };
+  return { raw: readInputFile(file, options), label: file };
 }
 
 export { readJSONFlagSource };

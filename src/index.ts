@@ -17,6 +17,7 @@ import { filesCommands } from "./commands/files/index.js";
 import { listEnvironment } from "./commands/list-env.js";
 import { tagoLogin } from "./commands/login.js";
 import { profileCommands } from "./commands/profile/index.js";
+import { runSettingsCommands } from "./commands/run-settings/index.js";
 import { runUserCommands } from "./commands/run-users/index.js";
 import { secretCommands } from "./commands/secrets/index.js";
 import { sqlCommands } from "./commands/sql/index.js";
@@ -176,6 +177,7 @@ Example:
   dictionaryCommands(program);
   secretCommands(program);
   runUserCommands(program);
+  runSettingsCommands(program);
   profileCommands(program, defaultEnv);
 
   return program;

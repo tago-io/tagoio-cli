@@ -139,5 +139,5 @@ function parseIcon(options: PayloadOptions): DashboardIcon | undefined {
   return icon;
 }
 
-export { parseBlueprintDevices, parseIcon, parseTabs };
+export { ICON_HOST, parseBlueprintDevices, parseIcon, parseTabs };
 export type { DashboardIcon, DashboardTab };
