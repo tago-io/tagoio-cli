@@ -302,6 +302,15 @@ describe("deviceCreate", () => {
     expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({ id: "json-dev", name: "JC", token: "t" });
   });
 
+  test("--no-token leaves the device token out of --json", async () => {
+    resourcesInstance.devices.create.mockResolvedValue({ device_id: "json-dev", token: "t" });
+
+    const { deviceCreate } = await import("./device-create.js");
+    await deviceCreate("JC", { type: "mutable", network: "net-1", connector: "con-1", json: true, token: false } as never);
+
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({ id: "json-dev", name: "JC" });
+  });
+
   test("--silent with missing network errors with missing_input", async () => {
     const { deviceCreate } = await import("./device-create.js");
     await expect(

@@ -92,6 +92,36 @@ describe("widgetEdit", () => {
     expect(patch.resource).toBeUndefined();
   });
 
+  test("--background keeps the other theme colors and the rest of display", async () => {
+    resourcesInstance.dashboards.widgets.info.mockResolvedValue({
+      ...structuredClone(STORED),
+      display: { ...STORED.display, theme: { color: { header: "#111111", background: "#FFFFFF" } } },
+    });
+    const { widgetEdit } = await import("./widget-edit.js");
+    await widgetEdit(W, { dashboard: D, background: "#1F2937CC" });
+
+    const patch = resourcesInstance.dashboards.widgets.edit.mock.calls[0][2];
+    expect(patch.display).toEqual({ ...STORED.display, theme: { color: { header: "#111111", background: "#1F2937CC" } } });
+  });
+
+  test("--background default removes the stored color", async () => {
+    resourcesInstance.dashboards.widgets.info.mockResolvedValue({
+      ...structuredClone(STORED),
+      display: { ...STORED.display, theme: { color: { background: "#00000000" } } },
+    });
+    const { widgetEdit } = await import("./widget-edit.js");
+    await widgetEdit(W, { dashboard: D, background: "default" });
+
+    expect(resourcesInstance.dashboards.widgets.edit.mock.calls[0][2].display.theme).toEqual({ color: {} });
+  });
+
+  test("an invalid --background fails before any request", async () => {
+    const { widgetEdit } = await import("./widget-edit.js");
+
+    await expect(widgetEdit(W, { dashboard: D, background: "blue", json: true })).rejects.toThrow(/invalid_background/);
+    expect(resourcesInstance.dashboards.widgets.info).not.toHaveBeenCalled();
+  });
+
   test("--frame-settings fills the schema defaults, keeps the rest of display and replaces only the keys given", async () => {
     const { widgetEdit } = await import("./widget-edit.js");
     const radius = { top_left: 16, top_right: 16, bottom_left: 16, bottom_right: 16 };

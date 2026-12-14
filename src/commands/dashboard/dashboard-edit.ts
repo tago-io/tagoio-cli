@@ -18,6 +18,8 @@ interface IOptions {
   hidden?: boolean;
   icon?: string;
   iconColor?: string;
+  /** --header-autohide or --no-header-autohide; undefined leaves the title bar alone. */
+  headerAutohide?: boolean;
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
@@ -63,9 +65,10 @@ async function dashboardEdit(idArg: string | undefined, options: IOptions) {
     patch.visible = Boolean(options.visible);
   }
 
-  if (Object.keys(patch).length === 0 && !options.tagkey?.length && !icon) {
+  const changesTheme = options.headerAutohide !== undefined;
+  if (Object.keys(patch).length === 0 && !options.tagkey?.length && !icon && !changesTheme) {
     failWith(
-      "Nothing to update — pass --label, --tab/--tabs, --blueprint-devices, --visible/--hidden, --icon/--icon-color, or tags.",
+      "Nothing to update — pass --label, --tab/--tabs, --blueprint-devices, --visible/--hidden, --icon/--icon-color, --header-autohide, or tags.",
       "no_changes",
       options.json,
     );
@@ -81,8 +84,8 @@ async function dashboardEdit(idArg: string | undefined, options: IOptions) {
     id = await pickDashboardIDFromTagoIO(resources);
   }
 
-  // Only slots, the icon and merged tags need the stored dashboard; other edits must not pay for the lookup.
-  const needsCurrent = Boolean(blueprintDevices) || Boolean(icon) || Boolean(options.tagkey?.length && options.mergeTags);
+  // Only slots, the icon, the theme and merged tags need the stored dashboard; other edits must not pay for the lookup.
+  const needsCurrent = Boolean(blueprintDevices) || Boolean(icon) || changesTheme || Boolean(options.tagkey?.length && options.mergeTags);
   const current = needsCurrent
     ? await resources.dashboards.info(id).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
@@ -103,6 +106,13 @@ async function dashboardEdit(idArg: string | undefined, options: IOptions) {
       failWith(`Dashboard ${id} has no icon yet; pass --icon with --icon-color.`, "missing_icon", options.json);
     }
     patch.icon = merged;
+  }
+
+  // Probed: the PUT replaces theme as a whole, so the stored keys go back with
+  // the one changed, as the Admin's own toggle does.
+  if (changesTheme) {
+    const storedTheme = (current?.theme as Record<string, unknown> | null | undefined) ?? {};
+    patch.theme = { ...storedTheme, header_autohide: options.headerAutohide };
   }
 
   if (options.tagkey?.length) {

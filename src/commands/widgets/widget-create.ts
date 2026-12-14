@@ -11,7 +11,9 @@ import { addWidgetEntry, buildPathOf, resolveEnvironmentName, widgetPathOf } fro
 import { buildFolder, deployEntries } from "./widget-deploy.js";
 import { resolveDashboardID } from "./widget-lookup.js";
 import {
+  applyBackground,
   applyFrameSettings,
+  parseBackground,
   parseData,
   parseEntitySources,
   parseFilters,
@@ -53,6 +55,7 @@ function buildWidgetBody(options: IOptions): (label: string) => WidgetInfo {
   const data = parseData(options);
   const maxData = parseMaxData(options);
   const frameSettings = parseFrameSettings(options);
+  const background = parseBackground(options);
   const filters = parseFilters(options);
   const entitySources = parseEntitySources(options);
   const derived = filters ? applyFilterGroups({ resourceOptions: undefined, resource: undefined }, filters) : undefined;
@@ -67,6 +70,7 @@ function buildWidgetBody(options: IOptions): (label: string) => WidgetInfo {
         ...(parameters ? { parameters } : {}),
         ...(maxData ? { max_data: maxData } : {}),
         ...(frameSettings ? { frame_settings: applyFrameSettings(undefined, frameSettings) } : {}),
+        ...(background ? { theme: applyBackground(undefined, background) } : {}),
         ...(derived ? { resource_options: derived.resourceOptions } : {}),
       },
       ...(data ? { data } : {}),

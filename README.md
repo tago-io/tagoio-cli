@@ -76,6 +76,7 @@ List of commands of the CLI
 | an-crt, analysis-create [name] | create a new analysis. |
 | an-ed, analysis-edit [ID] | edit an analysis: rename it, change its runtime, timeout, variables, state, endpoint or tags. |
 | an-dlt, analysis-delete [ID] | permanently delete an analysis. |
+| an-call, analysis-endpoint-call [ID] [path] | call a route of an analysis' HTTP Endpoint and print the response. |
 | deploy, analysis-deploy [name] | deploy your analysis to TagoIO |
 | run, analysis-run [name] | run your TagoIO analysis from your machine. |
 | at, analysis-trigger [name] | send a signal to trigger your analysis TagoIO |
@@ -134,6 +135,7 @@ List of commands of the CLI
 | db-nf, dashboard-info [ID] | get information about a dashboard, including its tabs and Blueprint slots. |
 | db-crt, dashboard-create [label] | create a new Normal or Blueprint dashboard. |
 | db-ed, dashboard-edit [ID] | edit a dashboard: rename it, replace its tabs or Blueprint slots, show or hide it, or change its tags. |
+| db-tab, dashboard-tab [dashboard] [tab-key] | list a dashboard's tabs, or change one tab's type, label or link and keep the rest. |
 | db-dlt, dashboard-delete [ID] | permanently delete a dashboard and its widgets. |
 | copy-tab [dashboardID] | copy a tab of a dashboard to another tab |
 | | |
@@ -199,6 +201,8 @@ List of commands of the CLI
 | ru-crt, run-user-create [email] | create a new TagoRUN user, typing the password at a masked prompt. |
 | ru-ed, run-user-edit [ID] | edit a TagoRUN user, reset their password or change their tags. |
 | ru-dlt, run-user-delete [ID] | permanently delete a TagoRUN user. |
+| rn-nf, run-info | show the TagoRUN name, its URL and custom domain, and whether it is published. |
+| rn-thm, run-theme | show or change the TagoRUN colors: base palette, default mode and Light and Dark colors. |
 | rs-ls, run-sidebar-list | list the buttons in the TagoRUN sidebar. |
 | rs-imp, run-sidebar-import | replace every TagoRUN sidebar button with the ones in a JSON file. |
 | rs-add, run-sidebar-add | add a button to the TagoRUN sidebar. |
@@ -212,6 +216,7 @@ List of commands of the CLI
 | ret-tst, run-email-template-test [key] | send a test email from a TagoRUN email template to your account email. |
 | | |
 | **Profiles** | |
+| pf-nf, profile-info | show the profile's plan, add-ons, resource counts and usage against each limit. |
 | export, app-export | export application from one profile to another |
 | backup [command] | profile backup management commands |
 | backup create | create a new profile backup |

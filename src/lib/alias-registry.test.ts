@@ -10,7 +10,7 @@ import { buildPopulatedProgram } from "./generate-man.js";
  *
  * The scheme is a family prefix plus a 2-3 character verb: ls, nf, crt, ed,
  * dlt, cp, dt, sch, on, off, lng, tbl, rev, run, tkn, prm, tp, up, dl, url,
- * mv, rn, dp, pl, imp, add, rm, tst, lyt. It saves about seven characters per
+ * mv, rn, dp, pl, imp, add, rm, tst, lyt, thm, tab, call. It saves about seven characters per
  * command, which is what makes an alias worth typing at all.
  *
  * The twelve single-word aliases at the end predate the scheme and ship in the
@@ -45,7 +45,9 @@ const EXPECTED_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["run-user-create", "ru-crt"],
   ["run-user-edit", "ru-ed"],
   ["run-user-delete", "ru-dlt"],
-  // Run settings: "rs-" for the sidebar, "ret-" for email templates
+  // Run settings: "rn-" for the app itself, "rs-" for the sidebar, "ret-" for email templates
+  ["run-info", "rn-nf"],
+  ["run-theme", "rn-thm"],
   ["run-sidebar-list", "rs-ls"],
   ["run-sidebar-import", "rs-imp"],
   ["run-sidebar-add", "rs-add"],
@@ -63,6 +65,7 @@ const EXPECTED_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["analysis-create", "an-crt"],
   ["analysis-edit", "an-ed"],
   ["analysis-delete", "an-dlt"],
+  ["analysis-endpoint-call", "an-call"],
   // Access management
   ["access-management-list", "am-ls"],
   ["access-management-info", "am-nf"],
@@ -75,6 +78,7 @@ const EXPECTED_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["dashboard-create", "db-crt"],
   ["dashboard-edit", "db-ed"],
   ["dashboard-delete", "db-dlt"],
+  ["dashboard-tab", "db-tab"],
   // Custom widgets. "dp" deploys and "pl" pulls a widget's source.
   ["widget-list", "wg-ls"],
   ["widget-info", "wg-nf"],
@@ -133,6 +137,8 @@ const EXPECTED_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["files-copy", "fl-cp"],
   ["files-delete", "fl-dlt"],
   ["files-permission", "fl-prm"],
+  // Profile
+  ["profile-info", "pf-nf"],
   // Published in the npm package before the scheme existed. Renaming any of
   // these breaks callers, so they stay as they are.
   ["analysis-deploy", "deploy"],

@@ -8,6 +8,7 @@ import { listBackups } from "./backup/list.js";
 import { restoreBackup } from "./backup/restore.js";
 import { startExport } from "./export/export.js";
 import { ENTITY_ORDER } from "./export/types.js";
+import { profileInfo } from "./profile-info.js";
 
 function handleEntities(value: any, previous: any) {
   if (!ENTITY_ORDER.includes(value)) {
@@ -18,6 +19,31 @@ function handleEntities(value: any, previous: any) {
 
 function profileCommands(program: Command, _defaultEnvironment: string) {
   program.command("Profiles Header");
+
+  program
+    .command("profile-info")
+    .alias("pf-nf")
+    .description("show the profile's plan, add-ons, resource counts and usage against each limit.")
+    .option("--env, --environment [environment]", "environment from config.js")
+    .option("--json", "return result as json")
+    .action(profileInfo)
+    .addHelpText(
+      "after",
+      `
+    Numbers are shown as the API returns them. input, output, analysis and the
+    message services count this month and reset monthly; data_records,
+    file_storage (MB) and run_users count what exists now. A limit of 0 means
+    the service is not allocated to this profile.
+
+    The TagoRUN URL is the default address. A custom domain, when set, is not
+    shown.
+
+Example:
+    $ tagoio profile-info
+    $ tagoio profile-info --json
+    $ tagoio profile-info --env prod
+       `,
+    );
 
   program
     .command("app-export")

@@ -65,6 +65,23 @@ describe("dashboardEdit", () => {
     ]);
   });
 
+  /** Probed: the PUT replaces theme as a whole, so the other theme keys must go back too. */
+  test("--header-autohide sends the stored theme back with only header_autohide changed", async () => {
+    resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", theme: { header_autohide: false, tabs_bar: "custom" } });
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+    await dashboardEdit("d1", { headerAutohide: true });
+
+    expect(resourcesInstance.dashboards.edit).toHaveBeenCalledWith("d1", { theme: { header_autohide: true, tabs_bar: "custom" } });
+  });
+
+  test("--no-header-autohide on a dashboard without a theme sends only that key", async () => {
+    resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", theme: null });
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+    await dashboardEdit("d1", { headerAutohide: false });
+
+    expect(resourcesInstance.dashboards.edit).toHaveBeenCalledWith("d1", { theme: { header_autohide: false } });
+  });
+
   test("--icon-color alone keeps the stored icon", async () => {
     resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", icon: { url: "https://svg.internal.tago.io/wifi.svg", color: "#000" } });
     const { dashboardEdit } = await import("./dashboard-edit.js");

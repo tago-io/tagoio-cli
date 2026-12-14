@@ -6,15 +6,80 @@ import { runEmailTemplateEdit } from "./run-email-template-edit.js";
 import { runEmailTemplateInfo } from "./run-email-template-info.js";
 import { runEmailTemplateList } from "./run-email-template-list.js";
 import { runEmailTemplateTest } from "./run-email-template-test.js";
+import { runInfo } from "./run-info.js";
 import { runSidebarAdd } from "./run-sidebar-add.js";
 import { runSidebarImport } from "./run-sidebar-import.js";
 import { runSidebarLayout } from "./run-sidebar-layout.js";
 import { runSidebarList } from "./run-sidebar-list.js";
 import { runSidebarMove } from "./run-sidebar-move.js";
 import { runSidebarRemove } from "./run-sidebar-remove.js";
+import { runTheme } from "./run-theme.js";
 
 const ENV_FLAGS = "--env, --environment [environment]";
 const ENV_HELP = "environment from config.js";
+
+function appCommands(program: Command) {
+  program
+    .command("run-info")
+    .alias("rn-nf")
+    .description("show the TagoRUN name, its URL and custom domain, and whether it is published.")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--json", "return result as json")
+    .action(runInfo)
+    .addHelpText(
+      "after",
+      `
+    url is the default TagoRUN address. The custom domain, when set, is the one
+    users usually open; it works once its DNS records are verified.
+
+Example:
+    $ tagoio run-info
+    $ tagoio run-info --json
+       `,
+    );
+
+  program
+    .command("run-theme")
+    .alias("rn-thm")
+    .description("show or change the TagoRUN colors: base palette, default mode and Light and Dark colors.")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--preset <palette>", "base palette: default, high-contrast, eye-comfort or classic")
+    .option("--default-mode <mode>", "mode TagoRUN opens in: light, dark or system")
+    .option("--light <key=color>", "Light mode color, such as primary=#006DC2; key= resets it (repeatable)", cmdRepeatableValue, [])
+    .option("--dark <key=color>", "Dark mode color, such as primary=#E4572E; key= resets it (repeatable)", cmdRepeatableValue, [])
+    .option("--json", "return result as json")
+    .action(runTheme)
+    .addHelpText(
+      "after",
+      `
+    Without flags it shows the current palette. Colors you set override the
+    base palette for one mode; colors you never set follow the palette, so
+    changing --preset keeps your overrides.
+
+    Color keys, as the Admin names them under Theme > Colors:
+      Page:    background, foreground (text), border, primary,
+               primary-foreground (text on primary), ring (focus ring)
+      Sidebar: sidebar, sidebar-foreground, sidebar-hover,
+               sidebar-hover-foreground, sidebar-accent (selected item),
+               sidebar-accent-foreground, sidebar-primary (accent),
+               sidebar-primary-foreground
+      Status:  success, warning, info, destructive (danger), each with a
+               -foreground key for its text
+      Sign-in: l-accent (button), l-accent-fg (button text), l-text,
+               l-surface (form)
+
+    Colors are six-digit hex, such as #E4572E, as the Admin saves them. Only
+    the default variant is changed; variants added in the Admin are kept as
+    they are.
+
+Example:
+    $ tagoio run-theme
+    $ tagoio run-theme --preset classic --default-mode dark
+    $ tagoio run-theme --dark primary=#E4572E --light primary=#C2410C
+    $ tagoio run-theme --dark primary=
+       `,
+    );
+}
 
 function sidebarCommands(program: Command) {
   program
@@ -291,6 +356,7 @@ Example:
 
 /** Registers under the "Run" header that runUserCommands adds, so it must be called right after it. */
 function runSettingsCommands(program: Command): void {
+  appCommands(program);
   sidebarCommands(program);
   emailTemplateCommands(program);
 }

@@ -29,6 +29,7 @@ interface WidgetFlagOptions {
   maxData?: number;
   frameSettings?: string;
   frameSettingsFile?: string;
+  background?: string;
   json?: boolean;
 }
 
@@ -181,6 +182,49 @@ function applyFrameSettings(stored: unknown, given: Record<string, unknown>): Re
   return merged;
 }
 
+/** Probed: the Admin's Colors > Background writes a hex color here, with alpha 00 for a transparent background. */
+const BACKGROUND_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const TRANSPARENT = "#00000000";
+
+/**
+ * @description Reads `--background`: a hex color, "transparent", or "default"
+ * to drop the color and fall back to the dashboard's. Returns `null` for
+ * "default" and `undefined` without the flag, so the stored color stays.
+ */
+function parseBackground(options: WidgetFlagOptions): string | null | undefined {
+  const value = options.background?.trim();
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === "default") {
+    return null;
+  }
+  if (value === "transparent") {
+    return TRANSPARENT;
+  }
+  if (!BACKGROUND_COLOR.test(value)) {
+    failWith(
+      `Invalid --background "${options.background}": expected a hex color such as "#1F2937", "transparent" or "default".`,
+      "invalid_background",
+      options.json,
+    );
+  }
+  return value;
+}
+
+/** Sets `display.theme.color.background`, keeping the other theme colors; `null` removes it. */
+function applyBackground(storedTheme: unknown, background: string | null): Record<string, unknown> {
+  const theme = (typeof storedTheme === "object" && storedTheme !== null ? { ...storedTheme } : {}) as Record<string, unknown>;
+  const color = (typeof theme.color === "object" && theme.color !== null ? { ...theme.color } : {}) as Record<string, unknown>;
+  if (background === null) {
+    delete color.background;
+  } else {
+    color.background = background;
+  }
+  theme.color = color;
+  return theme;
+}
+
 /**
  * @description Reads the device, user and entity filter flags. Each one present
  * replaces that section's groups; `--clear-<kind>-filter` empties it. Sections
@@ -219,5 +263,5 @@ function parseEntitySources(options: WidgetFlagOptions): ResourceEntry[] | undef
   return source ? normalizeEntitySources(parseJSONFlag<unknown[]>(source.raw, source.label, "array", options), options.json) : undefined;
 }
 
-export { applyFrameSettings, parseData, parseEntitySources, parseFilters, parseFrameSettings, parseMaxData, parseParams };
+export { applyBackground, applyFrameSettings, parseBackground, parseData, parseEntitySources, parseFilters, parseFrameSettings, parseMaxData, parseParams };
 export type { WidgetFlagOptions, WidgetParameter };
