@@ -6,6 +6,7 @@ import { runUserDelete } from "./run-user-delete.js";
 import { runUserEdit } from "./run-user-edit.js";
 import { runUserInfo } from "./run-user-info.js";
 import { runUserList } from "./run-user-list.js";
+import { runUserLogin } from "./run-user-login.js";
 
 function handleNumber(value: string, _previous: unknown) {
   if (Number.isNaN(Number(value))) {
@@ -77,6 +78,37 @@ Example:
 Example:
     $ tagoio run-user-info 62151835435d540010b768c4
     $ tagoio run-user-info 62151835435d540010b768c4 --json
+       `,
+    );
+
+  program
+    .command("run-user-login")
+    .alias("ru-lgn")
+    .description("sign in as a TagoRUN user and open a session for them.")
+    .argument("[ID]", "ID of your run user")
+    .option("--env, --environment [environment]", "environment from config.js")
+    .option("--expire <duration>", 'how long the session lasts, such as "30 minutes" (default: "8 hours")')
+    .option("--show-token", "print the session token (stdout gets the token alone)")
+    .option("--json", "return result as json")
+    .option("--silent", "do not prompt (requires the run user ID)")
+    .action(runUserLogin)
+    .addHelpText(
+      "after",
+      `
+    The session acts as the user does in TagoRUN, so it can test what they see
+    and call an Analysis Endpoint as them. The token is a credential: it is not
+    printed unless you pass --show-token, and --json includes it only then.
+
+    With --show-token, stdout carries the token alone, and the session details
+    go to stderr. That keeps the token out of the terminal when you pipe it.
+
+    The session ends when --expire runs out; there is no command to end it
+    earlier.
+
+Example:
+    $ tagoio run-user-login 62151835435d540010b768c4
+    $ tagoio run-user-login 62151835435d540010b768c4 --expire "30 minutes"
+    $ TOKEN=$(tagoio run-user-login 62151835435d540010b768c4 --show-token)
        `,
     );
 

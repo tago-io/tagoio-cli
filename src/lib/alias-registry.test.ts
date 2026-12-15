@@ -10,7 +10,7 @@ import { buildPopulatedProgram } from "./generate-man.js";
  *
  * The scheme is a family prefix plus a 2-3 character verb: ls, nf, crt, ed,
  * dlt, cp, dt, sch, on, off, lng, tbl, rev, run, tkn, prm, tp, up, dl, url,
- * mv, rn, dp, pl, imp, add, rm, tst, lyt, thm, tab, call. It saves about seven characters per
+ * mv, rn, dp, pl, imp, add, rm, tst, lyt, thm, tab, call, lgn. It saves about seven characters per
  * command, which is what makes an alias worth typing at all.
  *
  * The twelve single-word aliases at the end predate the scheme and ship in the
@@ -45,8 +45,10 @@ const EXPECTED_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["run-user-create", "ru-crt"],
   ["run-user-edit", "ru-ed"],
   ["run-user-delete", "ru-dlt"],
+  ["run-user-login", "ru-lgn"],
   // Run settings: "rn-" for the app itself, "rs-" for the sidebar, "ret-" for email templates
   ["run-info", "rn-nf"],
+  ["run-edit", "rn-ed"],
   ["run-theme", "rn-thm"],
   ["run-sidebar-list", "rs-ls"],
   ["run-sidebar-import", "rs-imp"],
@@ -118,6 +120,10 @@ const EXPECTED_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["network-create", "nw-crt"],
   ["network-edit", "nw-ed"],
   ["network-delete", "nw-dlt"],
+  // Authorizations
+  ["authorization-create", "au-crt"],
+  ["authorization-list", "au-ls"],
+  ["authorization-delete", "au-dlt"],
   // Entities
   ["entity-list", "en-ls"],
   ["entity-info", "en-nf"],

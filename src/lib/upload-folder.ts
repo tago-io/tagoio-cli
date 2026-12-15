@@ -160,5 +160,5 @@ async function uploadFolder(params: UploadFolderParams): Promise<UploadResult> {
   return uploadFiles({ ...params, tasks });
 }
 
-export { collectFiles, uploadFiles, uploadFolder, CONCURRENCY, DELAY_BETWEEN_REQUESTS_MS };
+export { collectFiles, contentTypeFor, uploadFiles, uploadFolder, CONCURRENCY, DELAY_BETWEEN_REQUESTS_MS };
 export type { FileTask, UploadFilesParams, UploadFolderParams, UploadResult };

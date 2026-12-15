@@ -29,9 +29,12 @@ vi.mock("../../lib/messages.js", () => ({
   writeStatus: writeStatusMock,
 }));
 
-/** Probed: `url` comes without a scheme, and `profile` names the profile. */
+/** Probed: `url` comes without a scheme, `profile` names the profile, and an unset sign-in logo is null. */
 const RUN = {
   profile: "p1",
+  logo: "https://api.us-e1.tago.io/file/p1/run/logo.svg",
+  signup_logo: null,
+  favicon: "",
   url: "p1.us-e1.tago.run",
   name: "My TagoRUN",
   sub_title: "It runs on TagoIO",
@@ -69,6 +72,9 @@ describe("runInfo", () => {
       custom_domain: null,
       active: true,
       signup_method: "default",
+      logo: "https://api.us-e1.tago.io/file/p1/run/logo.svg",
+      signin_logo: "",
+      favicon: "",
     });
   });
 

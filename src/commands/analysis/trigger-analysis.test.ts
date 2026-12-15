@@ -31,15 +31,14 @@ vi.mock("../../lib/messages.js", () => ({
   highlightMSG: (s: string) => s,
 }));
 
-vi.mock("../../lib/resolve-scope.js", () => ({
-  requireLocalScope: () => ({
-    scope: "local" as const,
-    root: "/repo",
-    configPath: "/repo/tagoconfig.json",
-    envFilePath: "/repo/.tagoio/personal.env",
-    configExists: true,
-  }),
+const requireLocalScopeMock = vi.fn(() => ({
+  scope: "local" as const,
+  root: "/repo",
+  configPath: "/repo/tagoconfig.json",
+  envFilePath: "/repo/.tagoio/personal.env",
+  configExists: true,
 }));
+vi.mock("../../lib/resolve-scope.js", () => ({ requireLocalScope: requireLocalScopeMock }));
 
 describe("triggerAnalysis", () => {
   const analysisList = [
@@ -89,6 +88,49 @@ describe("triggerAnalysis", () => {
 
     const { triggerAnalysis } = await import("./trigger-analysis.js");
     await expect(triggerAnalysis("myScript", { environment: "prod", tago: false })).rejects.toThrow(/run failed/);
+  });
+
+  test("--scope is sent as parsed JSON, so an object stays an object", async () => {
+    getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig({ analysisList }));
+    accountInstance.analysis.run.mockResolvedValue(undefined);
+
+    const { triggerAnalysis } = await import("./trigger-analysis.js");
+    await triggerAnalysis("myScript", { scope: '{"route":"report"}', tago: false });
+
+    expect(accountInstance.analysis.run).toHaveBeenCalledWith("an-1", { route: "report" });
+  });
+
+  test("the older --json value is parsed the same way", async () => {
+    getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig({ analysisList }));
+    accountInstance.analysis.run.mockResolvedValue(undefined);
+
+    const { triggerAnalysis } = await import("./trigger-analysis.js");
+    await triggerAnalysis("myScript", { json: '[{"variable":"test"}]', tago: false });
+
+    expect(accountInstance.analysis.run).toHaveBeenCalledWith("an-1", [{ variable: "test" }]);
+  });
+
+  test("an analysis ID runs without the project's tagoconfig", async () => {
+    getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig({ analysisList: [] }));
+    accountInstance.analysis.run.mockResolvedValue(undefined);
+    requireLocalScopeMock.mockClear();
+
+    const { triggerAnalysis } = await import("./trigger-analysis.js");
+    await triggerAnalysis("62151835435d540010b768c4", { scope: "{}", tago: false });
+
+    expect(requireLocalScopeMock).not.toHaveBeenCalled();
+    expect(accountInstance.analysis.run).toHaveBeenCalledWith("62151835435d540010b768c4", {});
+  });
+
+  test.each([
+    ["invalid JSON", { scope: "{route:x}" }, /not valid JSON/],
+    ["two scope flags", { scope: "{}", json: "[]" }, /Pass the scope once/],
+  ])("%s fails before any request", async (_label, options, message) => {
+    getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig({ analysisList }));
+
+    const { triggerAnalysis } = await import("./trigger-analysis.js");
+    await expect(triggerAnalysis("myScript", { ...options, tago: false })).rejects.toThrow(message);
+    expect(accountInstance.analysis.run).not.toHaveBeenCalled();
   });
 
   test("prompts the user via config when no script name is provided", async () => {

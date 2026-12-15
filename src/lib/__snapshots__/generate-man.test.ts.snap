@@ -511,10 +511,16 @@ Example:
     $ tagoio run dashboard\\-handler \\-\\-no\\-interactive   # CI / piped logs
 .fi
 .SS analysis\\-trigger [name]
-send a signal to trigger your analysis TagoIO
+run an analysis on TagoIO, optionally with a scope
 .TP
-\\fB\\-\\-json\\fR \\fI[JSON]\\fR
-JSON to be used in scope
+\\fB\\-\\-scope\\fR \\fI<json>\\fR
+scope as JSON: an object or an array
+.TP
+\\fB\\-\\-scope\\-file\\fR \\fI<file>\\fR
+read the scope JSON from a file, such as /dev/stdin
+.TP
+\\fB\\-\\-json\\fR \\fI[json]\\fR
+older name of \\-\\-scope
 .TP
 \\fB\\-\\-tago\\fR
 pick analysis directly from TagoIO list
@@ -523,9 +529,15 @@ pick analysis directly from TagoIO list
 environment from config.js
 .PP
 .nf
+    The scope is sent as parsed JSON. TagoIO wraps anything that is not an
+    array in one, so an object reaches the analysis as [object]. An analysis
+    ID works from any folder; a name needs the project's tagoconfig.
+
 Example:
     $ tagoio analysis\\-trigger dash
-    $ tagoio analysis\\-trigger dash \\-\\-json "[{"variable":"test"}]"
+    $ tagoio analysis\\-trigger 62151835435d540010b768c4 \\-\\-scope '{"route":"report"}'
+    $ tagoio analysis\\-trigger dash \\-\\-scope '[{"variable":"test","value":1}]'
+    $ tagoio analysis\\-trigger dash \\-\\-scope\\-file scope.json
 .fi
 .SS analysis\\-console [name]
 connect to your Analysis Console
@@ -1816,6 +1828,100 @@ Example:
     $ tagoio network\\-delete 62151835435d540010b768c4
     $ tagoio network\\-delete 62151835435d540010b768c4 \\-y
 .fi
+.SS authorization\\-create <name>
+create an Authorization, the token integrations such as LoRaWAN and Sigfox use to send data.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-format\\fR \\fI<format>\\fR
+token format: standard, tagotip or tagotip\\-mqtt (default: standard)
+.TP
+\\fB\\-\\-param\\fR \\fI<value>\\fR
+Additional Parameter, sent along with the token to verify requests
+.TP
+\\fB\\-\\-show\\-token\\fR
+print the token (stdout gets the token alone)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The token is a credential. It is not printed unless you pass \\-\\-show\\-token,
+    and \\-\\-json includes it only then. The token_hash, which TagoTiP devices
+    use, follows the same rule.
+
+    With \\-\\-show\\-token, stdout carries the token alone, and the rest goes to
+    stderr, so the token can be piped without showing in the terminal.
+
+    \\-\\-format matches the Admin's Token format. The Admin hides the Additional
+    Parameter for the TagoTiP formats, but the API stores it for every format.
+
+Example:
+    $ tagoio authorization\\-create "LoRaWAN TTN"
+    $ tagoio authorization\\-create "TagoTiP devices" \\-\\-format tagotip
+    $ TOKEN=$(tagoio authorization\\-create "LoRaWAN TTN" \\-\\-param my\\-code \\-\\-show\\-token)
+.fi
+.SS authorization\\-list
+list the profile's Authorizations.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-n\\fR, \\fB\\-\\-name\\fR \\fI<name>\\fR
+exact name, any case; use * as a wildcard, such as 'ttn*'
+.TP
+\\fB\\-\\-amount\\fR \\fI<number>\\fR
+how many Authorizations to fetch (default: 100)
+.TP
+\\fB\\-\\-page\\fR \\fI<number>\\fR
+page of results to fetch, starting at 1
+.TP
+\\fB\\-\\-show\\-token\\fR
+include each token and token_hash
+.TP
+\\fB\\-\\-json\\fR
+return json list
+.PP
+.nf
+    The token is a credential. It is not printed unless you pass \\-\\-show\\-token,
+    and \\-\\-json includes it only then. The token_hash, which TagoTiP devices
+    use, follows the same rule.
+
+    An Authorization whose used_by names an Analysis is that Analysis's MQTT
+    Endpoint credential. Deleting it disconnects the devices that use it.
+
+Example:
+    $ tagoio authorization\\-list
+    $ tagoio authorization\\-list \\-\\-name 'ttn*'
+    $ tagoio authorization\\-list \\-\\-name "LoRaWAN TTN" \\-\\-show\\-token \\-\\-json
+.fi
+.SS authorization\\-delete [name]
+delete an Authorization; integrations using its token stop sending data.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-y\\fR, \\fB\\-\\-yes\\fR
+skip the delete confirmation
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the name)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The Authorization is found by name, matched exactly and in any case. When
+    two share a name, the command stops; run it without a name to pick one.
+
+    Deleting an MQTT Endpoint's credential disconnects the devices that use it
+    at once, and the command warns before it does.
+
+Example:
+    $ tagoio authorization\\-delete "LoRaWAN TTN"
+    $ tagoio authorization\\-delete "LoRaWAN TTN" \\-y
+.fi
 .SS dashboard\\-list
 get the list of dashboards.
 .TP
@@ -1997,6 +2103,9 @@ fold the title bar into a thin bar that shows on hover
 \\fB\\-\\-no\\-header\\-autohide\\fR
 always show the title bar
 .TP
+\\fB\\-\\-background\\fR \\fI<color>\\fR
+background color, such as "#F5F7F8", or "default" for the TagoRUN background
+.TP
 \\fB\\-k\\fR, \\fB\\-\\-tagkey\\fR \\fI[key]\\fR
 tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 .TP
@@ -2025,6 +2134,9 @@ return result as json
     everyone who opens the dashboard, in the Admin and in TagoRUN; the TagoRUN
     mobile app keeps showing the title bar.
 
+    \\-\\-background is the color in the Admin's Customize theme. "default" removes
+    it, and the dashboard shows the TagoRUN default background again.
+
 Example:
     $ tagoio dashboard\\-edit 62151835435d540010b768c4 \\-\\-label "Fleet"
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-icon wifi \\-\\-icon\\-color "#8a3120"
@@ -2033,6 +2145,7 @@ Example:
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-tabs\\-file tabs.json
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-blueprint\\-devices\\-file slots.json
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-header\\-autohide
+    $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-background "#F5F7F8"
 .fi
 .SS dashboard\\-tab [dashboard] [tab\\-key]
 list a dashboard's tabs, or change one tab's type, label or link and keep the rest.
@@ -3734,6 +3847,40 @@ Example:
     $ tagoio run\\-user\\-info 62151835435d540010b768c4
     $ tagoio run\\-user\\-info 62151835435d540010b768c4 \\-\\-json
 .fi
+.SS run\\-user\\-login [ID]
+sign in as a TagoRUN user and open a session for them.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-expire\\fR \\fI<duration>\\fR
+how long the session lasts, such as "30 minutes" (default: "8 hours")
+.TP
+\\fB\\-\\-show\\-token\\fR
+print the session token (stdout gets the token alone)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the run user ID)
+.PP
+.nf
+    The session acts as the user does in TagoRUN, so it can test what they see
+    and call an Analysis Endpoint as them. The token is a credential: it is not
+    printed unless you pass \\-\\-show\\-token, and \\-\\-json includes it only then.
+
+    With \\-\\-show\\-token, stdout carries the token alone, and the session details
+    go to stderr. That keeps the token out of the terminal when you pipe it.
+
+    The session ends when \\-\\-expire runs out; there is no command to end it
+    earlier.
+
+Example:
+    $ tagoio run\\-user\\-login 62151835435d540010b768c4
+    $ tagoio run\\-user\\-login 62151835435d540010b768c4 \\-\\-expire "30 minutes"
+    $ TOKEN=$(tagoio run\\-user\\-login 62151835435d540010b768c4 \\-\\-show\\-token)
+.fi
 .SS run\\-user\\-create [email]
 create a new TagoRUN user, typing the password at a masked prompt.
 .TP
@@ -3879,7 +4026,7 @@ Example:
     $ tagoio run\\-user\\-delete 62151835435d540010b768c4 \\-y
 .fi
 .SS run\\-info
-show the TagoRUN name, its URL and custom domain, and whether it is published.
+show the TagoRUN name, URL, custom domain and images, and whether it is published.
 .TP
 \\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
 environment from config.js
@@ -3894,6 +4041,44 @@ return result as json
 Example:
     $ tagoio run\\-info
     $ tagoio run\\-info \\-\\-json
+.fi
+.SS run\\-edit
+change the TagoRUN name, logos and favicon.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-name\\fR \\fI<name>\\fR
+name shown in the sidebar and the browser tab
+.TP
+\\fB\\-\\-logo\\fR \\fI<file|url>\\fR
+logo at the top of the sidebar
+.TP
+\\fB\\-\\-signin\\-logo\\fR \\fI<file|url>\\fR
+logo on the sign\\-in and sign\\-up pages (default: the sidebar logo)
+.TP
+\\fB\\-\\-favicon\\fR \\fI<file|url>\\fR
+icon in the browser tab
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    Each image is a URL or a local .png, .jpg, .jpeg, .svg or .gif file. A file
+    is uploaded to the run/ folder in Files under its name plus a short hash of
+    its content, and its Files URL is stored. Pass "" to clear an image.
+
+    Only the fields you pass change. Users see the change the next time they
+    load TagoRUN.
+
+    The Admin does not show the sign\\-in logo, but the TagoRUN sign\\-in page uses
+    it when it is set, and the sidebar logo otherwise.
+
+Example:
+    $ tagoio run\\-edit \\-\\-name "Acme Monitoring"
+    $ tagoio run\\-edit \\-\\-logo ./acme\\-logo.svg \\-\\-favicon ./acme\\-icon.png
+    $ tagoio run\\-edit \\-\\-signin\\-logo https://acme.com/brand/logo\\-large.png
+    $ tagoio run\\-edit \\-\\-signin\\-logo ""
 .fi
 .SS run\\-theme
 show or change the TagoRUN colors: base palette, default mode and Light and Dark colors.

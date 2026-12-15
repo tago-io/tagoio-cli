@@ -139,6 +139,7 @@ Example:
     .option("--icon-color <hex>", 'icon color, such as "#8a3120" (keeps the stored icon)')
     .option("--header-autohide", "fold the title bar into a thin bar that shows on hover")
     .option("--no-header-autohide", "always show the title bar")
+    .option("--background <color>", 'background color, such as "#F5F7F8", or "default" for the TagoRUN background')
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
     .option("--merge-tags", "merge given tags into existing ones (default: replace the tag set)")
@@ -160,6 +161,9 @@ Example:
     everyone who opens the dashboard, in the Admin and in TagoRUN; the TagoRUN
     mobile app keeps showing the title bar.
 
+    --background is the color in the Admin's Customize theme. "default" removes
+    it, and the dashboard shows the TagoRUN default background again.
+
 Example:
     $ tagoio dashboard-edit 62151835435d540010b768c4 --label "Fleet"
     $ tagoio db-ed 62151835435d540010b768c4 --icon wifi --icon-color "#8a3120"
@@ -168,6 +172,7 @@ Example:
     $ tagoio db-ed 62151835435d540010b768c4 --tabs-file tabs.json
     $ tagoio db-ed 62151835435d540010b768c4 --blueprint-devices-file slots.json
     $ tagoio db-ed 62151835435d540010b768c4 --header-autohide
+    $ tagoio db-ed 62151835435d540010b768c4 --background "#F5F7F8"
        `,
     );
 

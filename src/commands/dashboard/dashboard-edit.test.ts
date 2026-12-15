@@ -82,6 +82,33 @@ describe("dashboardEdit", () => {
     expect(resourcesInstance.dashboards.edit).toHaveBeenCalledWith("d1", { theme: { header_autohide: false } });
   });
 
+  test("--background sets the color and keeps the stored background keys", async () => {
+    resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", background: { type: "color", size: "contain", color: "#000000" } });
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+    await dashboardEdit("d1", { background: "#f5f7f8" });
+
+    expect(resourcesInstance.dashboards.edit).toHaveBeenCalledWith("d1", {
+      background: { type: "color", size: "contain", attachment: "fixed", repeat: "no-repeat", color: "#F5F7F8" },
+    });
+  });
+
+  test("--background default sends the background without a color, as the Admin's reset does", async () => {
+    resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", background: { type: "color", size: "cover", color: "#F5F7F8" } });
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+    await dashboardEdit("d1", { background: "default" });
+
+    expect(resourcesInstance.dashboards.edit).toHaveBeenCalledWith("d1", {
+      background: { type: "color", size: "cover", attachment: "fixed", repeat: "no-repeat" },
+    });
+  });
+
+  test.each(["#F5F7F880", "#FFF", "transparent", "red"])("--background %s fails before any request", async (background) => {
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+
+    await expect(dashboardEdit("d1", { background, json: true })).rejects.toThrow("invalid_background");
+    expect(resourcesInstance.dashboards.edit).not.toHaveBeenCalled();
+  });
+
   test("--icon-color alone keeps the stored icon", async () => {
     resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", icon: { url: "https://svg.internal.tago.io/wifi.svg", color: "#000" } });
     const { dashboardEdit } = await import("./dashboard-edit.js");
