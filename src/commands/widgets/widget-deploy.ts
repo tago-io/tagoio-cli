@@ -1,9 +1,9 @@
-import { Resources } from "@tago-io/sdk";
+import { Resources, type WidgetInfo } from "@tago-io/sdk";
 import kleur from "kleur";
 import prompts from "prompts";
 
 import { getApiURL, getEnvironmentConfig, type IWidgetEntry } from "../../lib/config-file.js";
-import { MAX_SOURCE_BYTES, type TransportContext, uploadWidgetSource } from "../../lib/custom-widget-transport.js";
+import { isUploadedSource, MAX_SOURCE_BYTES, type TransportContext, uploadWidgetSource } from "../../lib/custom-widget-transport.js";
 import { errorHandler, errorHandlerJSON, infoMSG, successMSG } from "../../lib/messages.js";
 import { requireLocalScope } from "../../lib/resolve-scope.js";
 import { printScopeBanner } from "../../lib/scope-notice.js";
@@ -139,17 +139,67 @@ async function publish(context: DeployContext, entry: IWidgetEntry, source: stri
     return { status: "rejected", error: "upload limit reached twice; try again in a minute" };
   }
   if (response.kind === "request_error") {
-    return { status: "rejected", error: response.message };
+    // A timeout aborts only the request: the platform may still have pointed the widget at the source.
+    const otherURL = otherURLOf(widget, entry.widget_id);
+    const restored = otherURL ? await restorePreviousURL(context, entry, otherURL) : null;
+    return { status: "rejected", error: restored ? `${response.message}; ${restored}` : response.message };
   }
   const { outcome } = response;
   if (!outcome.success) {
-    return {
-      status: "bundle_failed",
-      warnings: outcome.warnings,
-      error: `source saved but the bundle FAILED (${outcome.error ?? "no detail"}); the widget keeps rendering its previous build`,
-    };
+    const fallback = await afterBundleFailure(context, entry, widget);
+    return { status: "bundle_failed", warnings: outcome.warnings, error: `source saved but the bundle FAILED (${outcome.error ?? "no detail"}); ${fallback}` };
   }
   return { status: "deployed", warnings: outcome.warnings };
+}
+
+/** The URL a widget ran before the upload, when it was not an uploaded source, such as a page hosted elsewhere. */
+function otherURLOf(widget: WidgetInfo, widgetID: string): string | null {
+  const url = (widget.display as { url?: string } | undefined)?.url;
+  return url && !isUploadedSource(url, widgetID) ? url : null;
+}
+
+/**
+ * @description Says what the widget renders after a failed bundle, which has
+ * already pointed `display.url` at the new source. Only a widget that already
+ * ran an uploaded source has a previous build to fall back on. A widget that
+ * pointed at another URL is put back on it, so a failed deploy does not leave
+ * it showing an unbundled source.
+ */
+async function afterBundleFailure(context: DeployContext, entry: IWidgetEntry, widget: WidgetInfo): Promise<string> {
+  const otherURL = otherURLOf(widget, entry.widget_id);
+  if (!otherURL) {
+    const artifactURL = (widget.display as { artifact_url?: string | null } | undefined)?.artifact_url;
+    return artifactURL ? "the widget keeps rendering its previous build" : "the widget has no successful build to render";
+  }
+  return (await restorePreviousURL(context, entry, otherURL)) ?? "the widget no longer points at the uploaded source, so it was left as is";
+}
+
+/**
+ * @description Points the widget back at `previousURL` when the upload left it
+ * on the uploaded source, or returns `null` when it does not point there. The
+ * widget is read again rather than reusing the copy read before the upload,
+ * which can be minutes old: the PUT does not merge (see widget-edit), so only
+ * `display.url` changes and an edit made meanwhile is kept.
+ */
+async function restorePreviousURL(context: DeployContext, entry: IWidgetEntry, previousURL: string): Promise<string | null> {
+  const failure = (error: unknown, what: string) =>
+    `${what} failed (${error instanceof Error ? error.message : String(error)}), so it may show an unbundled source; set its URL back to ${previousURL} in the Admin`;
+  const widgets = context.resources.dashboards.widgets;
+
+  const current = await widgets.info(entry.dashboard_id, entry.widget_id).catch((error: unknown) => ({ error }));
+  if ("error" in current) {
+    return failure(current.error, "reading the widget back");
+  }
+  const display = { ...current.display } as Record<string, unknown> & { url?: string };
+  if (!display.url || !isUploadedSource(display.url, entry.widget_id)) {
+    return null;
+  }
+
+  // analysis_run is always sent, since a body without it clears it.
+  return widgets
+    .edit(entry.dashboard_id, entry.widget_id, { display: { ...display, url: previousURL }, analysis_run: current.analysis_run ?? null } as Partial<WidgetInfo>)
+    .then(() => `the widget was pointed back at its previous URL, ${previousURL}`)
+    .catch((error: unknown) => failure(error, "pointing the widget back at its previous URL"));
 }
 
 /**
@@ -184,9 +234,34 @@ async function deployEntries(context: DeployContext, entries: IWidgetEntry[], pr
       continue;
     }
 
-    for (const entry of placements) {
-      const outcome = context.dryRun ? { status: "built" as const } : await publish(context, entry, built.source);
-      results.push({ ...entry, bytes: built.bytes, ...outcome });
+    results.push(...(await deployPlacements(context, placements, built)));
+  }
+  return results;
+}
+
+/**
+ * @description Uploads one built folder to each of its placements. After a
+ * bundle failure the rest are not uploaded: the same source would fail again,
+ * and each upload would spend one of the per-minute uploads and could point
+ * another widget at the unbundled source.
+ */
+async function deployPlacements(context: DeployContext, placements: IWidgetEntry[], built: BuildResult): Promise<DeployResult[]> {
+  const results: DeployResult[] = [];
+  let failedWidgetID: string | undefined;
+  for (const entry of placements) {
+    if (failedWidgetID) {
+      results.push({
+        ...entry,
+        bytes: built.bytes,
+        status: "bundle_failed",
+        error: `not uploaded: the same source failed to bundle on widget ${failedWidgetID}`,
+      });
+      continue;
+    }
+    const outcome = context.dryRun ? { status: "built" as const } : await publish(context, entry, built.source);
+    results.push({ ...entry, bytes: built.bytes, ...outcome });
+    if (outcome.status === "bundle_failed") {
+      failedWidgetID = entry.widget_id;
     }
   }
   return results;

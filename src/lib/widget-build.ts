@@ -315,7 +315,7 @@ async function buildWidget(params: BuildParams): Promise<BuildResult> {
     hasTailwindMarker(params.projectRoot, Object.keys(bundled.metafile.inputs));
   const source = `${usesTailwind ? "// tailwind\n" : ""}${bundled.outputFiles[0].text}`;
 
-  // A file that does not parse would fail on the platform, which keeps the previous build live.
+  // A file that does not parse would only fail later, in the platform bundle.
   await esbuild.transform(source, { loader: "tsx", jsx: "automatic", target: "esnext" }).catch((error: unknown) => {
     throw new Error(`${params.folder}: the built file is not valid TSX: ${formatBuildError(error)}`);
   });
