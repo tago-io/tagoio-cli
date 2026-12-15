@@ -28,6 +28,8 @@ interface EndpointResponse {
 
 const METHODS: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
+const ANALYSIS_ID = /^[0-9a-f]{24}$/i;
+
 /** The API cuts an Endpoint run at 30 seconds; this leaves room for the round trip. */
 const REQUEST_TIMEOUT_MS = 45_000;
 
@@ -88,6 +90,19 @@ function endpointURL(baseURL: string, path: string | undefined, query: URLSearch
   return url.toString();
 }
 
+/**
+ * Fails when the path climbs out of the Endpoint, such as "/../../device/<id>":
+ * URL parsing resolves the dots, and the profile token would then reach any
+ * API route with any method.
+ */
+function assertInsideEndpoint(url: string, baseURL: string, useJSON?: boolean): void {
+  const base = new URL(baseURL).pathname;
+  const { pathname } = new URL(url);
+  if (pathname !== base && !pathname.startsWith(`${base}/`)) {
+    failWith("The path must stay inside the analysis' Endpoint; remove the '..' segments.", "invalid_path", useJSON);
+  }
+}
+
 /** The token the call goes out with: the profile's, or a short Run user session under --as. */
 async function callerToken(resources: Resources, profileToken: string, options: IOptions): Promise<string> {
   if (!options.as) {
@@ -131,15 +146,19 @@ async function analysisEndpointCall(analysisID: string | undefined, path: string
   if (!analysisID) {
     failWith("Missing required input: analysis", "missing_input", options.json);
   }
+  if (!ANALYSIS_ID.test(analysisID)) {
+    failWith(`"${analysisID}" is not an analysis ID: expected 24 hexadecimal characters.`, "invalid_id", options.json);
+  }
   const method = parseMethod(options.method, options.json);
   const query = parseQuery(options.query, options.json);
   const body = readBody(options, method);
   const config = requireProfileConfig(options);
-  const resources = new Resources({ token: config.profileToken, region: config.profileRegion });
-  const token = await callerToken(resources, config.profileToken, options);
-
   const baseURL = `${getApiURL(config.profileRegion)}/endpoint/${analysisID}`;
   const url = endpointURL(baseURL, path, query);
+  assertInsideEndpoint(url, baseURL, options.json);
+
+  const resources = new Resources({ token: config.profileToken, region: config.profileRegion });
+  const token = await callerToken(resources, config.profileToken, options);
   const headers: Record<string, string> = { token, ...(body ? { "content-type": body.contentType } : {}) };
   const response = await sendRequest(url, { method, headers, body: body?.text }, options.json);
   report(response, options.json);

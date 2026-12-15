@@ -127,6 +127,23 @@ describe("analysisEndpointCall", () => {
     await expect(analysisEndpointCall(A, "x", { json: true })).rejects.toThrow("json:request_failed:Failed to read the Endpoint response: connection reset");
   });
 
+  test.each(["/../../device/62151835435d540010b768c4", "%2e%2e/%2e%2e/account", "a/../../.."])(
+    "a path that leaves the Endpoint (%s) fails before any request or sign-in",
+    async (path) => {
+      const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
+      await expect(analysisEndpointCall(A, path, { json: true, as: "u1", method: "DELETE" })).rejects.toThrow("json:invalid_path:");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(resourcesInstance.run.loginAsUser).not.toHaveBeenCalled();
+    },
+  );
+
+  test("a dot segment that stays inside the Endpoint is allowed", async () => {
+    const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
+    await analysisEndpointCall(A, "orders/../items", {});
+
+    expect(sentRequest()[0]).toBe(`https://api.us-e1.tago.io/endpoint/${A}/items`);
+  });
+
   test("a refused Run user sign-in fails with login_failed", async () => {
     resourcesInstance.run.loginAsUser.mockRejectedValue("Authorization denied");
     const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
@@ -137,6 +154,7 @@ describe("analysisEndpointCall", () => {
 
   test.each([
     ["no analysis", undefined, {}, "missing_input"],
+    ["an analysis that is not an ID", "../device", {}, "invalid_id"],
     ["an unknown method", A, { method: "TRACE" }, "invalid_method"],
     ["a query without =", A, { query: ["page"] }, "invalid_query"],
     ["a GET with a body", A, { body: "x" }, "invalid_flag"],
