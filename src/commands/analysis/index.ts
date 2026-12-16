@@ -222,6 +222,7 @@ Example:
     .option("--query <key=value>", "query string parameter (repeatable)", cmdRepeatableValue, [])
     .option("--body <text>", "request body; sent as JSON when it parses as JSON")
     .option("--body-file <path>", "read the request body from a file")
+    .option("--content-type <type>", "Content-Type of the body, such as text/plain or application/x-www-form-urlencoded")
     .option("--as <run-user-id>", "call as this Run user instead of with the profile token")
     .option("--json", "print { status, headers, body } instead of the body alone")
     .action(analysisEndpointCall)
@@ -232,6 +233,14 @@ Example:
     response body on stdout and the HTTP status on stderr. A 4xx or 5xx status
     exits 1. The token goes in the "token" header and is never printed.
 
+    A body that parses as JSON goes out as application/json, and any other
+    body as text/plain. --content-type sets the header instead: text/plain
+    sends a body such as 42 as text, and application/x-www-form-urlencoded
+    sends a form body such as "name=Ana&qty=3".
+
+    A redirect is not followed: the 3xx status and its Location are printed
+    on stderr, and --json returns them in status and headers.
+
     --as signs in as the Run user with a session that expires in 5 minutes,
     so the call runs with that user's permissions. The user needs the
     call_endpoint action on the analysis in an access policy; without it the
@@ -241,6 +250,7 @@ Example:
     $ tagoio analysis-endpoint-call 62151835435d540010b768c4 /orders
     $ tagoio an-call 62151835435d540010b768c4 /orders --query status=open --query page=2
     $ tagoio an-call 62151835435d540010b768c4 /orders --method POST --body '{"qty":3}'
+    $ tagoio an-call 62151835435d540010b768c4 /orders --method POST --body "qty=3" --content-type application/x-www-form-urlencoded
     $ tagoio an-call 62151835435d540010b768c4 /me --as 6420a1b2c3d4e5f601234567 --json
        `,
     );

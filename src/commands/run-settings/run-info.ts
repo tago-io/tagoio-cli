@@ -25,8 +25,12 @@ interface RunReport {
   signup_method: string;
 }
 
-/** What the API answers for a profile that never set a custom domain. */
-const NO_CUSTOM_DOMAIN = "Custom Domain not configured yet";
+/**
+ * A profile without a custom domain gets a 400 whose only detail is the message
+ * "Custom Domain not configured yet", and the SDK passes on just the message.
+ * Matching a loose part of it keeps small wording changes from turning into warnings.
+ */
+const NO_CUSTOM_DOMAIN = /not configured/i;
 
 /**
  * The custom domain, or null when none is set. Another error only costs this
@@ -35,7 +39,7 @@ const NO_CUSTOM_DOMAIN = "Custom Domain not configured yet";
 async function readCustomDomain(resources: Resources, profileID: string): Promise<CustomDomain | null> {
   const domain = await resources.run.getCustomDomain(profileID).catch((error: unknown) => {
     const reason = errorText(error);
-    if (reason !== NO_CUSTOM_DOMAIN) {
+    if (!NO_CUSTOM_DOMAIN.test(reason)) {
       writeStatus(`Could not read the TagoRUN custom domain: ${reason}`);
     }
     return null;

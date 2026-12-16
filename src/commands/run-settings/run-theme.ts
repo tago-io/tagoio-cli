@@ -1,7 +1,7 @@
 import { connectProfile, failWith, writeJSON } from "../../lib/command-helpers.js";
+import { isPlainObject } from "../../lib/is-plain-object.js";
 import { infoMSG, successMSG, writeStatus } from "../../lib/messages.js";
 import { readRunSettings, saveRunSettings } from "./run-settings-lib.js";
-import { isPlainObject } from "./sidebar-button.js";
 
 interface IOptions {
   environment?: string;

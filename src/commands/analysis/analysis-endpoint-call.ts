@@ -11,6 +11,7 @@ interface IOptions {
   query?: string[];
   body?: string;
   bodyFile?: string;
+  contentType?: string;
   as?: string;
   json?: boolean;
 }
@@ -65,19 +66,33 @@ function isJSON(text: string): boolean {
   }
 }
 
-/** The body from --body or --body-file, sent as JSON when it parses as JSON and as plain text otherwise. */
+/** --content-type when given; otherwise JSON when the body parses as JSON and plain text when it does not. */
+function contentTypeFor(text: string, options: IOptions): string {
+  if (options.contentType === undefined) {
+    return isJSON(text) ? "application/json" : "text/plain";
+  }
+  if (!options.contentType.trim()) {
+    failWith("--content-type cannot be empty.", "invalid_value", options.json);
+  }
+  return options.contentType;
+}
+
+/** The body from --body or --body-file. */
 function readBody(options: IOptions, method: string): RequestBody | undefined {
   if (options.body !== undefined && options.bodyFile !== undefined) {
     failWith("--body and --body-file cannot be used together.", "conflicting_flags", options.json);
   }
   const text = options.bodyFile !== undefined ? readInputFile(options.bodyFile, options) : options.body;
   if (text === undefined) {
+    if (options.contentType !== undefined) {
+      failWith("--content-type needs --body or --body-file.", "invalid_flag", options.json);
+    }
     return undefined;
   }
   if (method === "GET") {
     failWith("A GET request has no body; pass --method POST, PUT, PATCH or DELETE.", "invalid_flag", options.json);
   }
-  return { text, contentType: isJSON(text) ? "application/json" : "text/plain" };
+  return { text, contentType: contentTypeFor(text, options) };
 }
 
 /** The route under the Endpoint's base URL. A query string in the path is kept and --query adds to it. */
@@ -114,9 +129,10 @@ async function callerToken(resources: Resources, profileToken: string, options: 
   return session.token;
 }
 
+/** A redirect comes back as the response itself, so the request never leaves the URL checked above. */
 async function sendRequest(url: string, init: RequestInit, useJSON?: boolean): Promise<EndpointResponse> {
   const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-  const response = await fetch(url, { ...init, signal }).catch((error: unknown) => {
+  const response = await fetch(url, { ...init, signal, redirect: "manual" }).catch((error: unknown) => {
     failWith(`Request to the Endpoint failed: ${errorText(error)}`, "request_failed", useJSON);
   });
   const text = await response.text().catch((error: unknown) => {
@@ -125,12 +141,19 @@ async function sendRequest(url: string, init: RequestInit, useJSON?: boolean): P
   return { status: response.status, headers: Object.fromEntries(response.headers.entries()), text };
 }
 
+function statusLine(response: EndpointResponse): string {
+  if (response.status < 300 || response.status >= 400) {
+    return `HTTP ${response.status}`;
+  }
+  return `HTTP ${response.status}: redirect to ${response.headers.location ?? "(no Location header)"}, not followed`;
+}
+
 function report(response: EndpointResponse, useJSON?: boolean): void {
   if (useJSON) {
     const body = isJSON(response.text) ? JSON.parse(response.text) : response.text;
     writeJSON({ status: response.status, headers: response.headers, body });
   } else {
-    infoMSG(`HTTP ${response.status}`);
+    infoMSG(statusLine(response));
     process.stdout.write(response.text.endsWith("\n") || response.text === "" ? response.text : `${response.text}\n`);
   }
   if (response.status >= 400) {

@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Resources } from "@tago-io/sdk";
 
 import { errorText, failWith } from "../../lib/command-helpers.js";
+import { isPlainObject } from "../../lib/is-plain-object.js";
 import { parseWholeNumber } from "../../lib/parse-whole-number.js";
 import { readRunSettings, saveRunSettings } from "./run-settings-lib.js";
 
@@ -70,10 +71,6 @@ const TYPE_LABELS: Partial<Record<SidebarButtonType, string>> = {
 
 const TYPES_NEEDING_VALUE = new Set<string>(["iframe", "html", "external"]);
 const DASHBOARD_ID = /^[0-9a-f]{24}$/i;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function typeProblem(button: Record<string, unknown>): string | undefined {
   if ((SIDEBAR_BUTTON_TYPES as readonly unknown[]).includes(button.type)) {
@@ -327,7 +324,6 @@ export {
   findButtonProblem,
   generateButtonId,
   idOf,
-  isPlainObject,
   isSameButton,
   loadSidebar,
   resolveButtonIndex,
