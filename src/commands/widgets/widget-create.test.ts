@@ -116,6 +116,14 @@ describe("widgetCreate", () => {
     expect(body.resource[1]).toMatchObject({ id: "6ae1f21478169f000cc15bcc", view: ["compressor", "cost"], index: "id_updated_at_idx" });
   });
 
+  test("--background transparent stores a hex color with alpha 00, as the Admin does", async () => {
+    const { widgetCreate } = await import("./widget-create.js");
+    await widgetCreate("Seamless", { dashboard: D, background: "transparent" });
+
+    const body = resourcesInstance.dashboards.widgets.create.mock.calls[0][1];
+    expect(body.display.theme).toEqual({ color: { background: "#00000000" } });
+  });
+
   test("an entity source on a device slot fails before the widget is created", async () => {
     resourcesInstance.dashboards.info.mockResolvedValue({
       id: D,

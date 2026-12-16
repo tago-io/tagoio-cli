@@ -33,12 +33,18 @@ function writeJSON(payload: unknown): void {
   process.stdout.write(`${JSON.stringify(payload)}\n`);
 }
 
-/** Opens the profile named by --env, or fails with env_not_found. */
-function connectProfile(options: ProfileOptions): Resources {
+/** The configuration of the environment named by --env, or fails with env_not_found. */
+function requireProfileConfig(options: ProfileOptions): NonNullable<ReturnType<typeof getEnvironmentConfig>> & { profileToken: string } {
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", options.json);
   }
+  return config as typeof config & { profileToken: string };
+}
+
+/** Opens the profile named by --env, or fails with env_not_found. */
+function connectProfile(options: ProfileOptions): Resources {
+  const config = requireProfileConfig(options);
   return new Resources({ token: config.profileToken, region: config.profileRegion });
 }
 
@@ -76,5 +82,5 @@ async function confirmChange(message: string, options: ConfirmOptions): Promise<
   return true;
 }
 
-export { assertCanConfirm, cannotPrompt, confirmChange, connectProfile, errorText, failWith, willPrompt, writeJSON };
+export { assertCanConfirm, cannotPrompt, confirmChange, connectProfile, errorText, failWith, requireProfileConfig, willPrompt, writeJSON };
 export type { ConfirmOptions };

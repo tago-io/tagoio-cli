@@ -28,6 +28,7 @@ function withSourceOptions(command: Command): Command {
     .option("--max-data <number>", "most records per device the data sources return (Admin default: 1000)", handleNumber)
     .option("--frame-settings <json>", "frame keys to change: radius, padding, shadow, header_visibility")
     .option("--frame-settings-file <path>", "read the frame settings from a JSON file")
+    .option("--background <color>", 'widget background: a hex color, "transparent", or "default" for the dashboard\'s')
     .option("--device-filter <json>", "device filter groups as a JSON array")
     .option("--device-filter-file <path>", "read the device filter groups from a JSON file")
     .option("--user-filter <json>", "user filter groups as a JSON array")
@@ -134,7 +135,7 @@ Example:
     Creates a custom widget ("iframe") and adds it to the dashboard layout. With
     --folder, the widget is also added to this environment's widgetList in
     tagoconfig.json and the folder is built and deployed to it.
-    'widget-edit --help' describes the --frame-settings keys.
+    'widget-edit --help' describes the --frame-settings keys and --background.
 ${FILTER_HELP}
 
 Example:
@@ -174,6 +175,11 @@ Example:
     left }, "shadow" { hide } and "header_visibility" (show_always,
     show_on_hover or show_only_buttons). A corner or side left out keeps its
     stored value.
+
+    --background is the Admin's Colors > Background. "transparent" lets the
+    dashboard show through; for a seamless widget, pair it with
+    --frame-settings '{"shadow":{"hide":true},"header_visibility":"show_only_buttons"}'.
+    Hex colors take #RGB, #RRGGBB or #RRGGBBAA, where AA is the opacity.
 ${FILTER_HELP}
 
 Example:
@@ -181,6 +187,7 @@ Example:
     $ tagoio wg-ed 6ad1084c174a0b000cb231a4 --dashboard 6a68b4f5e4b1e5000b5ab1ef --user-filter-file users.json
     $ tagoio wg-ed 6ad1084c174a0b000cb231a4 --dashboard 6a68b4f5e4b1e5000b5ab1ef \\
         --frame-settings '{"radius":{"top_left":16,"top_right":16,"bottom_left":16,"bottom_right":16}}'
+    $ tagoio wg-ed 6ad1084c174a0b000cb231a4 --dashboard 6a68b4f5e4b1e5000b5ab1ef --background transparent
        `,
     );
 

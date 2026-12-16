@@ -16,6 +16,8 @@ interface IOptions {
   tagkey?: string[];
   tagvalue?: string[];
   inactive?: boolean;
+  /** False with --no-token: --json leaves the device token out. */
+  token?: boolean;
   silent?: boolean;
   json?: boolean;
 }
@@ -151,7 +153,8 @@ async function deviceCreate(nameArg: string | undefined, options: IOptions) {
   }
 
   if (options.json) {
-    process.stdout.write(`${JSON.stringify({ id: created.device_id, name, token: created.token })}\n`);
+    const result = options.token === false ? { id: created.device_id, name } : { id: created.device_id, name, token: created.token };
+    process.stdout.write(`${JSON.stringify(result)}\n`);
     return;
   }
 

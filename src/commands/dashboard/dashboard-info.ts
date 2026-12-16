@@ -19,6 +19,8 @@ interface Tab {
   value: string;
   type?: string | null;
   hidden?: boolean | null;
+  /** The URL a "link" tab opens. */
+  link?: string;
 }
 
 interface BlueprintSlot {
@@ -106,6 +108,7 @@ async function dashboardInfo(idArg: string | undefined, options: IOptions) {
     widgets: info.arrangement?.length ?? 0,
     tabs: tabs.length,
     tags: info.tags?.length ?? 0,
+    title_bar: (info.theme as { header_autohide?: boolean } | null)?.header_autohide ? "auto-hide" : "always shown",
     created_at: mapDate(info.created_at, options),
     updated_at: mapDate(info.updated_at, options),
   };
@@ -117,7 +120,8 @@ async function dashboardInfo(idArg: string | undefined, options: IOptions) {
   if (tabs.length) {
     infoMSG("Tabs:");
     for (const tab of tabs) {
-      const kind = tab.type || (tab.hidden ? "hidden" : "");
+      const type = tab.type || (tab.hidden ? "hidden" : "");
+      const kind = type === "link" && tab.link ? `link: ${tab.link}` : type;
       writeStatus(`  ${tab.key} = ${tab.value}${kind ? ` (${kind})` : ""}  widgets: ${widgetsByTab[tab.key] ?? 0}`);
     }
   }

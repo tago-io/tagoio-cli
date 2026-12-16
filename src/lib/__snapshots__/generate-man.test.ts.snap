@@ -363,6 +363,58 @@ Example:
     $ tagoio analysis\\-edit 62151835435d540010b768c4 \\-k env \\-v prod \\-\\-merge\\-tags
     $ tagoio analysis\\-edit 62151835435d540010b768c4 \\-\\-enable\\-endpoint \\-\\-endpoint\\-access token
 .fi
+.SS analysis\\-endpoint\\-call [ID] [path]
+call a route of an analysis' HTTP Endpoint and print the response.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-method\\fR \\fI<method>\\fR
+GET, POST, PUT, PATCH or DELETE (default: GET)
+.TP
+\\fB\\-\\-query\\fR \\fI<key=value>\\fR
+query string parameter (repeatable) (default: [])
+.TP
+\\fB\\-\\-body\\fR \\fI<text>\\fR
+request body; sent as JSON when it parses as JSON
+.TP
+\\fB\\-\\-body\\-file\\fR \\fI<path>\\fR
+read the request body from a file
+.TP
+\\fB\\-\\-content\\-type\\fR \\fI<type>\\fR
+Content\\-Type of the body, such as text/plain or application/x\\-www\\-form\\-urlencoded
+.TP
+\\fB\\-\\-as\\fR \\fI<run\\-user\\-id>\\fR
+call as this Run user instead of with the profile token
+.TP
+\\fB\\-\\-json\\fR
+print { status, headers, body } instead of the body alone
+.PP
+.nf
+    Sends the request to {API URL}/endpoint/{analysis id}{path} and prints the
+    response body on stdout and the HTTP status on stderr. A 4xx or 5xx status
+    exits 1. The token goes in the "token" header and is never printed.
+
+    A body that parses as JSON goes out as application/json, and any other
+    body as text/plain. \\-\\-content\\-type sets the header instead: text/plain
+    sends a body such as 42 as text, and application/x\\-www\\-form\\-urlencoded
+    sends a form body such as "name=Ana&qty=3".
+
+    A redirect is not followed: the 3xx status and its Location are printed
+    on stderr, and \\-\\-json returns them in status and headers.
+
+    \\-\\-as signs in as the Run user with a session that expires in 5 minutes,
+    so the call runs with that user's permissions. The user needs the
+    call_endpoint action on the analysis in an access policy; without it the
+    Endpoint answers 404. See 'analysis\\-create \\-\\-help'.
+
+Example:
+    $ tagoio analysis\\-endpoint\\-call 62151835435d540010b768c4 /orders
+    $ tagoio an\\-call 62151835435d540010b768c4 /orders \\-\\-query status=open \\-\\-query page=2
+    $ tagoio an\\-call 62151835435d540010b768c4 /orders \\-\\-method POST \\-\\-body '{"qty":3}'
+    $ tagoio an\\-call 62151835435d540010b768c4 /orders \\-\\-method POST \\-\\-body "qty=3" \\-\\-content\\-type application/x\\-www\\-form\\-urlencoded
+    $ tagoio an\\-call 62151835435d540010b768c4 /me \\-\\-as 6420a1b2c3d4e5f601234567 \\-\\-json
+.fi
 .SS analysis\\-delete [ID]
 permanently delete an analysis.
 .TP
@@ -1129,6 +1181,9 @@ tag value to set (default: [])
 \\fB\\-\\-inactive\\fR
 create the device inactive (default: active)
 .TP
+\\fB\\-\\-no\\-token\\fR
+leave the device token out of the \\-\\-json result
+.TP
 \\fB\\-\\-silent\\fR
 do not prompt for missing input
 .TP
@@ -1142,10 +1197,14 @@ return result as json
     regex matches anywhere in the name, so anchor it with ^ or $ to be exact.
     It can only be changed later while the device has no data.
 
+    \\-\\-json includes the device token, a credential. Pass \\-\\-no\\-token to keep it
+    out of the output and read it later with device\\-token when needed.
+
 Example:
     $ tagoio device\\-create "Sensor A" \\-\\-network 62336c32ab6e0d0012e06c04 \\-\\-connector 62333bd36977fc001a2990c8
     $ tagoio device\\-create "Logger" \\-\\-type immutable \\-\\-network <id> \\-\\-connector <id> \\-\\-chunk\\-period month \\-\\-chunk\\-retention 3
     $ tagoio device\\-create "Meter" \\-\\-type hybrid \\-\\-network <id> \\-\\-connector <id> \\-\\-chunk\\-period month \\-\\-chunk\\-retention 12 \\-\\-mutable\\-regex "^calc_"
+    $ tagoio device\\-create "Sensor B" \\-\\-network <id> \\-\\-connector <id> \\-\\-json \\-\\-no\\-token
 .fi
 .SS device\\-delete [ID/Token]
 permanently delete a device and all its data.
@@ -1887,8 +1946,9 @@ return result as json
 
     \\-\\-tab key=Label makes a normal tab. \\-\\-tabs takes the full tab objects, for
     a tab type: { "key", "value", "type" }, where "type" is "" for a normal
-    tab, "hidden" for a tab users do not see, or "single_widget" for a tab
-    whose one widget fills the screen.
+    tab, "hidden" for a tab users do not see, "single_widget" for a tab whose
+    one widget fills the screen, or "link" for a tab that opens the URL in
+    its "link" field. 'dashboard\\-tab' changes one tab without JSON.
 
     A tab's "conditions" limit who sees it in TagoRUN: [{ "resource": "user",
     "key", "value" }] matches the user's tags, and a user matching any one
@@ -1943,6 +2003,12 @@ sidebar icon: a name such as "wifi", or an https URL (keeps the stored color)
 \\fB\\-\\-icon\\-color\\fR \\fI<hex>\\fR
 icon color, such as "#8a3120" (keeps the stored icon)
 .TP
+\\fB\\-\\-header\\-autohide\\fR
+fold the title bar into a thin bar that shows on hover
+.TP
+\\fB\\-\\-no\\-header\\-autohide\\fR
+always show the title bar
+.TP
 \\fB\\-k\\fR, \\fB\\-\\-tagkey\\fR \\fI[key]\\fR
 tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 .TP
@@ -1965,6 +2031,11 @@ return result as json
     'dashboard\\-info \\-\\-json' shows the current lists.
 
     A tab's "conditions" limit who sees it in TagoRUN; see 'dashboard\\-create \\-\\-help'.
+    To change one tab and keep the rest, use 'dashboard\\-tab'.
+
+    \\-\\-header\\-autohide is the Admin's Auto\\-hide title bar. It applies to
+    everyone who opens the dashboard, in the Admin and in TagoRUN; the TagoRUN
+    mobile app keeps showing the title bar.
 
 Example:
     $ tagoio dashboard\\-edit 62151835435d540010b768c4 \\-\\-label "Fleet"
@@ -1973,6 +2044,49 @@ Example:
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-tabs '[{"key":"app","value":"App","type":"single_widget"}]'
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-tabs\\-file tabs.json
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-blueprint\\-devices\\-file slots.json
+    $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-header\\-autohide
+.fi
+.SS dashboard\\-tab [dashboard] [tab\\-key]
+list a dashboard's tabs, or change one tab's type, label or link and keep the rest.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-type\\fR \\fI<type>\\fR
+dashboard, link, hidden or single_widget
+.TP
+\\fB\\-\\-label\\fR \\fI<label>\\fR
+name shown on the tab
+.TP
+\\fB\\-\\-link\\fR \\fI<url>\\fR
+https:// URL a link tab opens
+.TP
+\\fB\\-\\-create\\fR
+add the tab instead of changing an existing one
+.TP
+\\fB\\-\\-silent\\fR
+do not prompt (requires the dashboard ID)
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    The tab types match the Admin's Type field:
+      dashboard      shows the tab's widgets (the default)
+      link           opens \\-\\-link instead of showing widgets
+      hidden         keeps the tab out of the tab bar
+      single_widget  one widget fills the tab; with no widgets or more than
+                     one, it works like a dashboard tab
+
+    Only the named tab changes. The others, and the tab's visibility
+    conditions, are kept. A new tab from \\-\\-create goes last and, without
+    \\-\\-label, is named after its key. Widgets are placed on a tab by its key,
+    which 'widget\\-create \\-\\-tab' takes.
+
+Example:
+    $ tagoio dashboard\\-tab 62151835435d540010b768c4
+    $ tagoio db\\-tab 62151835435d540010b768c4 map \\-\\-type single_widget
+    $ tagoio db\\-tab 62151835435d540010b768c4 docs \\-\\-create \\-\\-type link \\-\\-label Docs \\-\\-link https://docs.tago.io
 .fi
 .SS dashboard\\-delete [ID]
 permanently delete a dashboard and its widgets.
@@ -2094,6 +2208,9 @@ frame keys to change: radius, padding, shadow, header_visibility
 \\fB\\-\\-frame\\-settings\\-file\\fR \\fI<path>\\fR
 read the frame settings from a JSON file
 .TP
+\\fB\\-\\-background\\fR \\fI<color>\\fR
+widget background: a hex color, "transparent", or "default" for the dashboard's
+.TP
 \\fB\\-\\-device\\-filter\\fR \\fI<json>\\fR
 device filter groups as a JSON array
 .TP
@@ -2146,7 +2263,7 @@ return result as json
     Creates a custom widget ("iframe") and adds it to the dashboard layout. With
     \\-\\-folder, the widget is also added to this environment's widgetList in
     tagoconfig.json and the folder is built and deployed to it.
-    'widget\\-edit \\-\\-help' describes the \\-\\-frame\\-settings keys.
+    'widget\\-edit \\-\\-help' describes the \\-\\-frame\\-settings keys and \\-\\-background.
 
     Filters follow the Admin's Device, User and Entity Filters sections. Each
     flag takes a list of groups and replaces that section; sections you do not
@@ -2205,6 +2322,9 @@ frame keys to change: radius, padding, shadow, header_visibility
 .TP
 \\fB\\-\\-frame\\-settings\\-file\\fR \\fI<path>\\fR
 read the frame settings from a JSON file
+.TP
+\\fB\\-\\-background\\fR \\fI<color>\\fR
+widget background: a hex color, "transparent", or "default" for the dashboard's
 .TP
 \\fB\\-\\-device\\-filter\\fR \\fI<json>\\fR
 device filter groups as a JSON array
@@ -2267,6 +2387,11 @@ return result as json
     show_on_hover or show_only_buttons). A corner or side left out keeps its
     stored value.
 
+    \\-\\-background is the Admin's Colors > Background. "transparent" lets the
+    dashboard show through; for a seamless widget, pair it with
+    \\-\\-frame\\-settings '{"shadow":{"hide":true},"header_visibility":"show_only_buttons"}'.
+    Hex colors take #RGB, #RRGGBB or #RRGGBBAA, where AA is the opacity.
+
     Filters follow the Admin's Device, User and Entity Filters sections. Each
     flag takes a list of groups and replaces that section; sections you do not
     pass stay as they are. A group is:
@@ -2295,6 +2420,7 @@ Example:
     $ tagoio wg\\-ed 6ad1084c174a0b000cb231a4 \\-\\-dashboard 6a68b4f5e4b1e5000b5ab1ef \\-\\-user\\-filter\\-file users.json
     $ tagoio wg\\-ed 6ad1084c174a0b000cb231a4 \\-\\-dashboard 6a68b4f5e4b1e5000b5ab1ef \\\\
         \\-\\-frame\\-settings '{"radius":{"top_left":16,"top_right":16,"bottom_left":16,"bottom_right":16}}'
+    $ tagoio wg\\-ed 6ad1084c174a0b000cb231a4 \\-\\-dashboard 6a68b4f5e4b1e5000b5ab1ef \\-\\-background transparent
 .fi
 .SS widget\\-move [widgetID]
 move a custom widget to another tab, position or size on its dashboard.
@@ -3764,6 +3890,71 @@ Example:
     $ tagoio run\\-user\\-delete 62151835435d540010b768c4
     $ tagoio run\\-user\\-delete 62151835435d540010b768c4 \\-y
 .fi
+.SS run\\-info
+show the TagoRUN name, its URL and custom domain, and whether it is published.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    url is the default TagoRUN address. The custom domain, when set, is the one
+    users usually open; it works once its DNS records are verified.
+
+Example:
+    $ tagoio run\\-info
+    $ tagoio run\\-info \\-\\-json
+.fi
+.SS run\\-theme
+show or change the TagoRUN colors: base palette, default mode and Light and Dark colors.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-preset\\fR \\fI<palette>\\fR
+base palette: default, high\\-contrast, eye\\-comfort or classic
+.TP
+\\fB\\-\\-default\\-mode\\fR \\fI<mode>\\fR
+mode TagoRUN opens in: light, dark or system
+.TP
+\\fB\\-\\-light\\fR \\fI<key=color>\\fR
+Light mode color, such as primary=#006DC2; key= resets it (repeatable) (default: [])
+.TP
+\\fB\\-\\-dark\\fR \\fI<key=color>\\fR
+Dark mode color, such as primary=#E4572E; key= resets it (repeatable) (default: [])
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    Without flags it shows the current palette. Colors you set override the
+    base palette for one mode; colors you never set follow the palette, so
+    changing \\-\\-preset keeps your overrides.
+
+    Color keys, as the Admin names them under Theme > Colors:
+      Page:    background, foreground (text), border, primary,
+               primary\\-foreground (text on primary), ring (focus ring)
+      Sidebar: sidebar, sidebar\\-foreground, sidebar\\-hover,
+               sidebar\\-hover\\-foreground, sidebar\\-accent (selected item),
+               sidebar\\-accent\\-foreground, sidebar\\-primary (accent),
+               sidebar\\-primary\\-foreground
+      Status:  success, warning, info, destructive (danger), each with a
+               \\-foreground key for its text
+      Sign\\-in: l\\-accent (button), l\\-accent\\-fg (button text), l\\-text,
+               l\\-surface (form)
+
+    Colors are six\\-digit hex, such as #E4572E, as the Admin saves them. Only
+    the default variant is changed; variants added in the Admin are kept as
+    they are.
+
+Example:
+    $ tagoio run\\-theme
+    $ tagoio run\\-theme \\-\\-preset classic \\-\\-default\\-mode dark
+    $ tagoio run\\-theme \\-\\-dark primary=#E4572E \\-\\-light primary=#C2410C
+    $ tagoio run\\-theme \\-\\-dark primary=
+.fi
 .SS run\\-sidebar\\-list
 list the buttons in the TagoRUN sidebar.
 .TP
@@ -4059,6 +4250,29 @@ Example:
     $ tagoio run\\-email\\-template\\-test password_recover
     $ tagoio run\\-email\\-template\\-test password_recover \\-\\-file draft.md
     $ tagoio run\\-email\\-template\\-test \\-\\-subject "Hello" \\-\\-file draft.md
+.fi
+.SS profile\\-info
+show the profile's plan, add\\-ons, resource counts and usage against each limit.
+.TP
+\\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
+environment from config.js
+.TP
+\\fB\\-\\-json\\fR
+return result as json
+.PP
+.nf
+    Numbers are shown as the API returns them. input, output, analysis and the
+    message services count this month and reset monthly; data_records,
+    file_storage (MB) and run_users count what exists now. A limit of 0 means
+    the service is not allocated to this profile.
+
+    The TagoRUN URL is the default address. A custom domain, when set, is not
+    shown.
+
+Example:
+    $ tagoio profile\\-info
+    $ tagoio profile\\-info \\-\\-json
+    $ tagoio profile\\-info \\-\\-env prod
 .fi
 .SS app\\-export
 export application from one profile to another

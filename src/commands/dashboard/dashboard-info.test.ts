@@ -43,7 +43,9 @@ const DASHBOARD = {
   tabs: [
     { key: "main", value: "Main" },
     { key: "app", value: "App", type: "single_widget" },
+    { key: "docs", value: "Docs", type: "link", link: "https://example.com" },
   ],
+  theme: { header_autohide: true },
   arrangement: [
     { widget_id: "w1", x: 0, y: 0, width: 4, height: 6, tab: "main" },
     { widget_id: "w2", x: 0, y: 6, width: 4, height: 6, tab: "main" },
@@ -99,6 +101,8 @@ describe("dashboardInfo", () => {
     const lines = writeStatusMock.mock.calls.map(([line]) => String(line));
     expect(lines).toContainEqual(expect.stringContaining("main = Main  widgets: 2"));
     expect(lines).toContainEqual(expect.stringContaining("app = App (single_widget)  widgets: 0"));
+    expect(lines).toContainEqual(expect.stringContaining("docs = Docs (link: https://example.com)"));
+    expect(lines).toContainEqual(expect.stringMatching(/title_bar\s+auto-hide/));
     expect(lines).toContainEqual(expect.stringContaining("customer [slot1] (device: device_type=customer)"));
     expect(lines).toContainEqual(expect.stringContaining("compressor [slot2] (device: device_type=sensor; filtered by customer_id=<customer>)"));
     expect(stdoutSpy).not.toHaveBeenCalled();

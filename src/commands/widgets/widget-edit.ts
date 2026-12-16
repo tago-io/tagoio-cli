@@ -4,7 +4,9 @@ import { getApiURL, getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
 import { fetchCustomWidget, resolveDashboardID, resolveWidgetID } from "./widget-lookup.js";
 import {
+  applyBackground,
   applyFrameSettings,
+  parseBackground,
   parseData,
   parseEntitySources,
   parseFilters,
@@ -36,6 +38,7 @@ interface ParsedEdit {
   data: ReturnType<typeof parseData>;
   maxData: ReturnType<typeof parseMaxData>;
   frameSettings: ReturnType<typeof parseFrameSettings>;
+  background: ReturnType<typeof parseBackground>;
   filters: ReturnType<typeof parseFilters>;
   entitySources: ReturnType<typeof parseEntitySources>;
 }
@@ -72,6 +75,10 @@ function buildPatch(current: WidgetInfo, parsed: ParsedEdit, options: IOptions):
     display.frame_settings = applyFrameSettings(display.frame_settings, parsed.frameSettings);
     displayChanged = true;
   }
+  if (parsed.background !== undefined) {
+    display.theme = applyBackground(display.theme, parsed.background);
+    displayChanged = true;
+  }
   if (parsed.filters) {
     const next = applyFilterGroups(
       { resourceOptions: display.resource_options as ResourceOptions | undefined, resource: (current as WidgetInfo & { resource?: ResourceEntry[] }).resource },
@@ -99,6 +106,7 @@ function hasChange(parsed: ParsedEdit, options: IOptions): boolean {
     options.label !== undefined ||
     options.analysis !== undefined ||
     Boolean(options.clearAnalysis) ||
+    parsed.background !== undefined ||
     Boolean(parsed.parameters || parsed.data || parsed.maxData || parsed.frameSettings || parsed.filters || parsed.entitySources)
   );
 }
@@ -119,12 +127,13 @@ async function widgetEdit(widgetArg: string | undefined, options: IOptions) {
     data: parseData(options),
     maxData: parseMaxData(options),
     frameSettings: parseFrameSettings(options),
+    background: parseBackground(options),
     filters: parseFilters(options),
     entitySources: parseEntitySources(options),
   };
   if (!hasChange(parsed, options)) {
     failWith(
-      "Nothing to update — pass --label, --param, --data, --max-data, --frame-settings, a filter flag, --entity-source, or --analysis.",
+      "Nothing to update — pass --label, --param, --data, --max-data, --frame-settings, --background, a filter flag, --entity-source, or --analysis.",
       "no_changes",
       options.json,
     );

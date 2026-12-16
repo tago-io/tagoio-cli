@@ -1,7 +1,8 @@
 import { infoMSG, writeStatus } from "../../lib/messages.js";
 import { ICON_HOST } from "../dashboard/dashboard-payload.js";
 import { connectProfile, writeJSON } from "../../lib/command-helpers.js";
-import { type SidebarButton, isPlainObject, loadSidebar, typeLabel } from "./sidebar-button.js";
+import { isPlainObject } from "../../lib/is-plain-object.js";
+import { type SidebarButton, loadSidebar, typeLabel } from "./sidebar-button.js";
 
 interface IOptions {
   environment?: string;

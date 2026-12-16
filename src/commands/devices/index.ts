@@ -48,6 +48,7 @@ function deviceCommands(program: Command) {
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
     .option("--inactive", "create the device inactive (default: active)")
+    .option("--no-token", "leave the device token out of the --json result")
     .option("--silent", "do not prompt for missing input")
     .option("--json", "return result as json")
     .action(deviceCreate)
@@ -60,10 +61,14 @@ function deviceCommands(program: Command) {
     regex matches anywhere in the name, so anchor it with ^ or $ to be exact.
     It can only be changed later while the device has no data.
 
+    --json includes the device token, a credential. Pass --no-token to keep it
+    out of the output and read it later with device-token when needed.
+
 Example:
     $ tagoio device-create "Sensor A" --network 62336c32ab6e0d0012e06c04 --connector 62333bd36977fc001a2990c8
     $ tagoio device-create "Logger" --type immutable --network <id> --connector <id> --chunk-period month --chunk-retention 3
     $ tagoio device-create "Meter" --type hybrid --network <id> --connector <id> --chunk-period month --chunk-retention 12 --mutable-regex "^calc_"
+    $ tagoio device-create "Sensor B" --network <id> --connector <id> --json --no-token
        `,
     );
 

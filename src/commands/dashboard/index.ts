@@ -7,6 +7,7 @@ import { dashboardDelete } from "./dashboard-delete.js";
 import { dashboardEdit } from "./dashboard-edit.js";
 import { dashboardInfo } from "./dashboard-info.js";
 import { dashboardList } from "./dashboard-list.js";
+import { dashboardTab } from "./dashboard-tab.js";
 
 function handleNumber(value: string, _previous: unknown) {
   // `Number("")` is 0, so an empty value would pass as a number.
@@ -97,8 +98,9 @@ Example:
 
     --tab key=Label makes a normal tab. --tabs takes the full tab objects, for
     a tab type: { "key", "value", "type" }, where "type" is "" for a normal
-    tab, "hidden" for a tab users do not see, or "single_widget" for a tab
-    whose one widget fills the screen.
+    tab, "hidden" for a tab users do not see, "single_widget" for a tab whose
+    one widget fills the screen, or "link" for a tab that opens the URL in
+    its "link" field. 'dashboard-tab' changes one tab without JSON.
 
     A tab's "conditions" limit who sees it in TagoRUN: [{ "resource": "user",
     "key", "value" }] matches the user's tags, and a user matching any one
@@ -135,6 +137,8 @@ Example:
     .option("--hidden", "hide the dashboard from the sidebar")
     .option("--icon <name|url>", 'sidebar icon: a name such as "wifi", or an https URL (keeps the stored color)')
     .option("--icon-color <hex>", 'icon color, such as "#8a3120" (keeps the stored icon)')
+    .option("--header-autohide", "fold the title bar into a thin bar that shows on hover")
+    .option("--no-header-autohide", "always show the title bar")
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
     .option("--merge-tags", "merge given tags into existing ones (default: replace the tag set)")
@@ -150,6 +154,11 @@ Example:
     'dashboard-info --json' shows the current lists.
 
     A tab's "conditions" limit who sees it in TagoRUN; see 'dashboard-create --help'.
+    To change one tab and keep the rest, use 'dashboard-tab'.
+
+    --header-autohide is the Admin's Auto-hide title bar. It applies to
+    everyone who opens the dashboard, in the Admin and in TagoRUN; the TagoRUN
+    mobile app keeps showing the title bar.
 
 Example:
     $ tagoio dashboard-edit 62151835435d540010b768c4 --label "Fleet"
@@ -158,6 +167,43 @@ Example:
     $ tagoio db-ed 62151835435d540010b768c4 --tabs '[{"key":"app","value":"App","type":"single_widget"}]'
     $ tagoio db-ed 62151835435d540010b768c4 --tabs-file tabs.json
     $ tagoio db-ed 62151835435d540010b768c4 --blueprint-devices-file slots.json
+    $ tagoio db-ed 62151835435d540010b768c4 --header-autohide
+       `,
+    );
+
+  program
+    .command("dashboard-tab")
+    .alias("db-tab")
+    .description("list a dashboard's tabs, or change one tab's type, label or link and keep the rest.")
+    .argument("[dashboard]", "ID of your dashboard")
+    .argument("[tab-key]", "key of the tab to change; leave out to list the tabs")
+    .option("--env, --environment [environment]", "environment from config.js")
+    .option("--type <type>", "dashboard, link, hidden or single_widget")
+    .option("--label <label>", "name shown on the tab")
+    .option("--link <url>", "https:// URL a link tab opens")
+    .option("--create", "add the tab instead of changing an existing one")
+    .option("--silent", "do not prompt (requires the dashboard ID)")
+    .option("--json", "return result as json")
+    .action(dashboardTab)
+    .addHelpText(
+      "after",
+      `
+    The tab types match the Admin's Type field:
+      dashboard      shows the tab's widgets (the default)
+      link           opens --link instead of showing widgets
+      hidden         keeps the tab out of the tab bar
+      single_widget  one widget fills the tab; with no widgets or more than
+                     one, it works like a dashboard tab
+
+    Only the named tab changes. The others, and the tab's visibility
+    conditions, are kept. A new tab from --create goes last and, without
+    --label, is named after its key. Widgets are placed on a tab by its key,
+    which 'widget-create --tab' takes.
+
+Example:
+    $ tagoio dashboard-tab 62151835435d540010b768c4
+    $ tagoio db-tab 62151835435d540010b768c4 map --type single_widget
+    $ tagoio db-tab 62151835435d540010b768c4 docs --create --type link --label Docs --link https://docs.tago.io
        `,
     );
 
