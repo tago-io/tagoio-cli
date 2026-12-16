@@ -25,6 +25,7 @@ interface PayloadOptions {
   blueprintDevicesFile?: string;
   icon?: string;
   iconColor?: string;
+  background?: string;
   json?: boolean;
 }
 
@@ -32,6 +33,12 @@ interface PayloadOptions {
 const ICON_HOST = "https://svg.internal.tago.io";
 const ICON_NAME = /^[a-z0-9-]+$/i;
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/** Probed: the Admin's Customize theme picker stores a 6-digit hex and has no alpha. */
+const BACKGROUND_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** What the Admin sends with a color, and alone on "Reset to default". */
+const BACKGROUND_DEFAULTS = { type: "color", size: "cover", attachment: "fixed", repeat: "no-repeat" };
 
 function failWith(message: string, code: string, useJSON?: boolean): never {
   if (useJSON) {
@@ -140,5 +147,31 @@ function parseIcon(options: PayloadOptions): DashboardIcon | undefined {
   return icon;
 }
 
-export { ICON_HOST, parseBlueprintDevices, parseIcon, parseTabs };
+/** `--background`: a #RRGGBB color, null for "default", undefined without the flag. */
+function parseBackground(options: PayloadOptions): string | null | undefined {
+  const value = options.background?.trim();
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value.toLowerCase() === "default") {
+    return null;
+  }
+  if (!BACKGROUND_COLOR.test(value)) {
+    failWith(`Invalid --background "${options.background}": expected a color such as "#F5F7F8", or "default".`, "invalid_background", options.json);
+  }
+  return value.toUpperCase();
+}
+
+/**
+ * The background to send. The stored keys go back with the change, as the
+ * Admin sends the whole object; null drops the color, as its "Reset to
+ * default" does, and TagoRUN's default background shows again.
+ */
+function buildBackground(stored: unknown, color: string | null): Record<string, unknown> {
+  const { color: _dropped, ...rest } = (stored as Record<string, unknown> | null | undefined) ?? {};
+  const base = { ...BACKGROUND_DEFAULTS, ...rest, type: "color" };
+  return color === null ? base : { ...base, color };
+}
+
+export { buildBackground, ICON_HOST, parseBackground, parseBlueprintDevices, parseIcon, parseTabs };
 export type { DashboardIcon, DashboardTab };

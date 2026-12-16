@@ -4,6 +4,10 @@ import { errorText, failWith } from "../../lib/command-helpers.js";
 
 /** The parts of the TagoRUN settings this family writes. */
 interface RunSettingsPatch {
+  name?: string;
+  logo?: string;
+  signup_logo?: string;
+  favicon?: string;
   sidebar_buttons?: unknown[];
   email_templates?: Record<string, unknown>;
   theme?: Record<string, unknown>;

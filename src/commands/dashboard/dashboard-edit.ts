@@ -4,7 +4,7 @@ import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
 import { pickDashboardIDFromTagoIO } from "../../prompt/pick-dashboard-id-from-tagoio.js";
 import { buildTagPairs, mergeTags } from "../devices/device-edit.js";
-import { type DashboardIcon, parseBlueprintDevices, parseIcon, parseTabs } from "./dashboard-payload.js";
+import { buildBackground, type DashboardIcon, parseBackground, parseBlueprintDevices, parseIcon, parseTabs } from "./dashboard-payload.js";
 
 interface IOptions {
   environment?: string;
@@ -18,6 +18,8 @@ interface IOptions {
   hidden?: boolean;
   icon?: string;
   iconColor?: string;
+  /** A #RRGGBB color or "default"; undefined leaves the background alone. */
+  background?: string;
   /** --header-autohide or --no-header-autohide; undefined leaves the title bar alone. */
   headerAutohide?: boolean;
   tagkey?: string[];
@@ -48,6 +50,7 @@ async function dashboardEdit(idArg: string | undefined, options: IOptions) {
   const tabs = parseTabs(options);
   const blueprintDevices = parseBlueprintDevices(options);
   const icon = parseIcon(options);
+  const background = parseBackground(options);
 
   // The dashboard PUT only touches the fields sent, so the patch carries just
   // what was asked for. Tabs and slots replace the stored list as a whole.
@@ -66,9 +69,10 @@ async function dashboardEdit(idArg: string | undefined, options: IOptions) {
   }
 
   const changesTheme = options.headerAutohide !== undefined;
-  if (Object.keys(patch).length === 0 && !options.tagkey?.length && !icon && !changesTheme) {
+  const changesBackground = background !== undefined;
+  if (Object.keys(patch).length === 0 && !options.tagkey?.length && !icon && !changesTheme && !changesBackground) {
     failWith(
-      "Nothing to update — pass --label, --tab/--tabs, --blueprint-devices, --visible/--hidden, --icon/--icon-color, --header-autohide, or tags.",
+      "Nothing to update — pass --label, --tab/--tabs, --blueprint-devices, --visible/--hidden, --icon/--icon-color, --header-autohide, --background, or tags.",
       "no_changes",
       options.json,
     );
@@ -84,8 +88,8 @@ async function dashboardEdit(idArg: string | undefined, options: IOptions) {
     id = await pickDashboardIDFromTagoIO(resources);
   }
 
-  // Only slots, the icon, the theme and merged tags need the stored dashboard; other edits must not pay for the lookup.
-  const needsCurrent = Boolean(blueprintDevices) || Boolean(icon) || changesTheme || Boolean(options.tagkey?.length && options.mergeTags);
+  // Only slots, the icon, the theme, the background and merged tags need the stored dashboard; other edits must not pay for the lookup.
+  const needsCurrent = Boolean(blueprintDevices) || Boolean(icon) || changesTheme || changesBackground || Boolean(options.tagkey?.length && options.mergeTags);
   const current = needsCurrent
     ? await resources.dashboards.info(id).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
@@ -113,6 +117,10 @@ async function dashboardEdit(idArg: string | undefined, options: IOptions) {
   if (changesTheme) {
     const storedTheme = (current?.theme as Record<string, unknown> | null | undefined) ?? {};
     patch.theme = { ...storedTheme, header_autohide: options.headerAutohide };
+  }
+
+  if (changesBackground) {
+    patch.background = buildBackground(current?.background, background);
   }
 
   if (options.tagkey?.length) {

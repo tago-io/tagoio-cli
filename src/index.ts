@@ -9,6 +9,7 @@ import kleur from "kleur";
 import { actionCommands } from "./commands/actions/index.js";
 import { accessManagementCommands } from "./commands/access-management/index.js";
 import { analysisCommands } from "./commands/analysis/index.js";
+import { authorizationCommands } from "./commands/authorizations/index.js";
 import { dashboardCommands } from "./commands/dashboard/index.js";
 import { dictionaryCommands } from "./commands/dictionaries/index.js";
 import { deviceCommands } from "./commands/devices/index.js";
@@ -171,6 +172,7 @@ Example:
   sqlCommands(program);
   deviceCommands(program);
   integrationCommands(program);
+  authorizationCommands(program);
   dashboardCommands(program);
   widgetCommands(program);
   entityCommands(program);

@@ -79,7 +79,7 @@ List of commands of the CLI
 | an-call, analysis-endpoint-call [ID] [path] | call a route of an analysis' HTTP Endpoint and print the response. |
 | deploy, analysis-deploy [name] | deploy your analysis to TagoIO |
 | run, analysis-run [name] | run your TagoIO analysis from your machine. |
-| at, analysis-trigger [name] | send a signal to trigger your analysis TagoIO |
+| at, analysis-trigger [name] | run an analysis on TagoIO, optionally with a scope |
 | ac, analysis-console [name] | connect to your Analysis Console |
 | ad, analysis-duplicate [ID] | duplicate your Analysis |
 | am, analysis-mode [name] | change an analysis or group of analysis to run on tago/external |
@@ -129,6 +129,11 @@ List of commands of the CLI
 | nw-crt, network-create [name] | create a network, optionally with its payload decoder. |
 | nw-ed, network-edit [ID] | edit a network's name, description or payload decoder. |
 | nw-dlt, network-delete [ID] | permanently delete a network. |
+| | |
+| **Authorizations** | |
+| au-crt, authorization-create <name> | create an Authorization, the token integrations such as LoRaWAN and Sigfox use to send data. |
+| au-ls, authorization-list | list the profile's Authorizations. |
+| au-dlt, authorization-delete [name] | delete an Authorization; integrations using its token stop sending data. |
 | | |
 | **Dashboards** | |
 | db-ls, dashboard-list | get the list of dashboards. |
@@ -198,10 +203,12 @@ List of commands of the CLI
 | **Run** | |
 | ru-ls, run-user-list | get the list of TagoRUN users. |
 | ru-nf, run-user-info [ID] | get information about a TagoRUN user. |
+| ru-lgn, run-user-login [ID] | sign in as a TagoRUN user and open a session for them. |
 | ru-crt, run-user-create [email] | create a new TagoRUN user, typing the password at a masked prompt. |
 | ru-ed, run-user-edit [ID] | edit a TagoRUN user, reset their password or change their tags. |
 | ru-dlt, run-user-delete [ID] | permanently delete a TagoRUN user. |
-| rn-nf, run-info | show the TagoRUN name, its URL and custom domain, and whether it is published. |
+| rn-nf, run-info | show the TagoRUN name, URL, custom domain and images, and whether it is published. |
+| rn-ed, run-edit | change the TagoRUN name, logos and favicon. |
 | rn-thm, run-theme | show or change the TagoRUN colors: base palette, default mode and Light and Dark colors. |
 | rs-ls, run-sidebar-list | list the buttons in the TagoRUN sidebar. |
 | rs-imp, run-sidebar-import | replace every TagoRUN sidebar button with the ones in a JSON file. |

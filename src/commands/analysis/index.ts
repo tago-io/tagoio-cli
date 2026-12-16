@@ -1,4 +1,4 @@
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import kleur from "kleur";
 
 import { cmdRepeatableValue } from "../../lib/commander-repeatable.js";
@@ -356,18 +356,26 @@ Example:
   program
     .command("analysis-trigger")
     .alias("at")
-    .description("send a signal to trigger your analysis TagoIO")
-    .argument("[name]", "partial name of the analysis in config.js")
-    .option("--json [JSON]", "JSON to be used in scope")
+    .description("run an analysis on TagoIO, optionally with a scope")
+    .argument("[name]", "analysis ID, or partial name of the analysis in tagoconfig")
+    .option("--scope <json>", "scope as JSON: an object or an array")
+    .option("--scope-file <file>", "read the scope JSON from a file, such as /dev/stdin")
+    .addOption(new Option("--json [json]", "older name of --scope").hideHelp())
     .option("--tago", "pick analysis directly from TagoIO list")
     .option("--env, --environment [environment]", "environment from config.js")
     .action(triggerAnalysis)
     .addHelpText(
       "after",
       `
+    The scope is sent as parsed JSON. TagoIO wraps anything that is not an
+    array in one, so an object reaches the analysis as [object]. An analysis
+    ID works from any folder; a name needs the project's tagoconfig.
+
 Example:
     $ tagoio analysis-trigger dash
-    $ tagoio analysis-trigger dash --json "${JSON.stringify([{ variable: "test" }])}"`,
+    $ tagoio analysis-trigger 62151835435d540010b768c4 --scope '{"route":"report"}'
+    $ tagoio analysis-trigger dash --scope '[{"variable":"test","value":1}]'
+    $ tagoio analysis-trigger dash --scope-file scope.json`,
     );
 
   program

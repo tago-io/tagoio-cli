@@ -1,7 +1,7 @@
-import { InvalidArgumentError, type Command } from "commander";
+import type { Command } from "commander";
 
 import { cmdRepeatableValue } from "../../lib/commander-repeatable.js";
-import { parseWholeNumber } from "../../lib/parse-whole-number.js";
+import { handlePositiveInteger } from "../../lib/parse-whole-number.js";
 import { integrationCreate } from "./integration-create.js";
 import { integrationDelete } from "./integration-delete.js";
 import { integrationEdit } from "./integration-edit.js";
@@ -18,19 +18,6 @@ interface FamilySpec {
 }
 
 const EXAMPLE_ID = "62151835435d540010b768c4";
-
-/**
- * `--amount 0` would fall back to the SDK's default of 20, so only positive
- * integers pass. `InvalidArgumentError` makes commander exit 1; a thrown string
- * prints the message and still exits 0.
- */
-function handlePositiveInteger(value: string, _previous: unknown): number {
-  const amount = parseWholeNumber(value);
-  if (!(amount >= 1)) {
-    throw new InvalidArgumentError(`${value} is not a positive integer`);
-  }
-  return amount;
-}
 
 const PAYLOAD_DECODER_HELP = `
     The payload decoder is the parser that runs on every uplink. Pass the
@@ -194,4 +181,4 @@ function integrationCommands(program: Command): void {
   registerFamily(program, { kind: NETWORK, header: "Networks", aliasPrefix: "nw" });
 }
 
-export { handlePositiveInteger, integrationCommands };
+export { integrationCommands };

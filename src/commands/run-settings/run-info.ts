@@ -23,6 +23,9 @@ interface RunReport {
   /** The Admin's "Publish TagoRUN" switch. */
   active: boolean;
   signup_method: string;
+  logo: string;
+  signin_logo: string;
+  favicon: string;
 }
 
 /**
@@ -60,9 +63,12 @@ function printReport(report: RunReport): void {
   writeStatus(`  sub-title      ${report.sub_title}`);
   writeStatus(`  published      ${report.active ? "yes" : "no"}`);
   writeStatus(`  signup         ${report.signup_method}`);
+  writeStatus(`  logo           ${report.logo || "not set"}`);
+  writeStatus(`  signin logo    ${report.signin_logo || "not set (uses the logo)"}`);
+  writeStatus(`  favicon        ${report.favicon || "not set"}`);
 }
 
-/** Shows the TagoRUN name, its URLs and whether it is published. */
+/** Shows the TagoRUN name, its URLs, its images and whether it is published. */
 async function runInfo(options: IOptions): Promise<void> {
   const resources = connectProfile(options);
   const settings = await readRunSettings(resources, options.json);
@@ -76,6 +82,9 @@ async function runInfo(options: IOptions): Promise<void> {
     custom_domain: customDomain,
     active: settings.active,
     signup_method: settings.signup_method,
+    logo: settings.logo ?? "",
+    signin_logo: settings.signup_logo ?? "",
+    favicon: settings.favicon ?? "",
   };
   if (options.json) {
     writeJSON(report);

@@ -109,6 +109,7 @@ async function dashboardInfo(idArg: string | undefined, options: IOptions) {
     tabs: tabs.length,
     tags: info.tags?.length ?? 0,
     title_bar: (info.theme as { header_autohide?: boolean } | null)?.header_autohide ? "auto-hide" : "always shown",
+    background: (info.background as { color?: string } | null)?.color ?? "default",
     created_at: mapDate(info.created_at, options),
     updated_at: mapDate(info.updated_at, options),
   };

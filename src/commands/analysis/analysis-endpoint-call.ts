@@ -4,6 +4,7 @@ import { errorText, failWith, requireProfileConfig, writeJSON } from "../../lib/
 import { getApiURL } from "../../lib/config-file.js";
 import { infoMSG } from "../../lib/messages.js";
 import { readInputFile } from "../../lib/read-input-file.js";
+import { openRunUserSession } from "../run-users/run-user-session.js";
 
 interface IOptions {
   environment?: string;
@@ -123,9 +124,7 @@ async function callerToken(resources: Resources, profileToken: string, options: 
   if (!options.as) {
     return profileToken;
   }
-  const session = await resources.run.loginAsUser(options.as, { expire_time: RUN_USER_SESSION }).catch((error: unknown) => {
-    failWith(`Failed to sign in as Run user ${options.as}: ${errorText(error)}`, "login_failed", options.json);
-  });
+  const session = await openRunUserSession(resources, { userID: options.as, expire: RUN_USER_SESSION, useJSON: options.json });
   return session.token;
 }
 

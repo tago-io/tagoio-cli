@@ -6,6 +6,7 @@ import { runEmailTemplateEdit } from "./run-email-template-edit.js";
 import { runEmailTemplateInfo } from "./run-email-template-info.js";
 import { runEmailTemplateList } from "./run-email-template-list.js";
 import { runEmailTemplateTest } from "./run-email-template-test.js";
+import { runEdit } from "./run-edit.js";
 import { runInfo } from "./run-info.js";
 import { runSidebarAdd } from "./run-sidebar-add.js";
 import { runSidebarImport } from "./run-sidebar-import.js";
@@ -22,7 +23,7 @@ function appCommands(program: Command) {
   program
     .command("run-info")
     .alias("rn-nf")
-    .description("show the TagoRUN name, its URL and custom domain, and whether it is published.")
+    .description("show the TagoRUN name, URL, custom domain and images, and whether it is published.")
     .option(ENV_FLAGS, ENV_HELP)
     .option("--json", "return result as json")
     .action(runInfo)
@@ -35,6 +36,38 @@ function appCommands(program: Command) {
 Example:
     $ tagoio run-info
     $ tagoio run-info --json
+       `,
+    );
+
+  program
+    .command("run-edit")
+    .alias("rn-ed")
+    .description("change the TagoRUN name, logos and favicon.")
+    .option(ENV_FLAGS, ENV_HELP)
+    .option("--name <name>", "name shown in the sidebar and the browser tab")
+    .option("--logo <file|url>", "logo at the top of the sidebar")
+    .option("--signin-logo <file|url>", "logo on the sign-in and sign-up pages (default: the sidebar logo)")
+    .option("--favicon <file|url>", "icon in the browser tab")
+    .option("--json", "return result as json")
+    .action(runEdit)
+    .addHelpText(
+      "after",
+      `
+    Each image is a URL or a local .png, .jpg, .jpeg, .svg or .gif file. A file
+    is uploaded to the run/ folder in Files under its name plus a short hash of
+    its content, and its Files URL is stored. Pass "" to clear an image.
+
+    Only the fields you pass change. Users see the change the next time they
+    load TagoRUN.
+
+    The Admin does not show the sign-in logo, but the TagoRUN sign-in page uses
+    it when it is set, and the sidebar logo otherwise.
+
+Example:
+    $ tagoio run-edit --name "Acme Monitoring"
+    $ tagoio run-edit --logo ./acme-logo.svg --favicon ./acme-icon.png
+    $ tagoio run-edit --signin-logo https://acme.com/brand/logo-large.png
+    $ tagoio run-edit --signin-logo ""
        `,
     );
 
