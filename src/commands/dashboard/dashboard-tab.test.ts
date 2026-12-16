@@ -129,6 +129,9 @@ describe("dashboardTab", () => {
     ["an unknown type", "main", { type: "page" }, "invalid_type"],
     ["a key with no change", "main", {}, "no_changes"],
     ["an empty label", "main", { label: " " }, "invalid_value"],
+    ["a javascript: link", "two", { link: "javascript:alert(1)" }, "invalid_link"],
+    ["an http link", "two", { link: "http://docs.tago.io" }, "invalid_link"],
+    ["a link that is not a URL", "two", { link: "docs.tago.io" }, "invalid_link"],
     ["a change with no key", undefined, { type: "hidden" }, "missing_input"],
   ])("%s fails before any request", async (_label, key, options, code) => {
     const { dashboardTab } = await import("./dashboard-tab.js");

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import { isPlainObject } from "../../lib/is-plain-object.js";
 import { errorHandler, errorHandlerJSON } from "../../lib/messages.js";
 
 /** The three filter sections of a custom widget, as the Admin names them. */
@@ -67,10 +68,6 @@ function newGroupID(): string {
   return randomBytes(16).toString("base64url").slice(0, 21);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
@@ -81,7 +78,7 @@ function text(value: unknown): string {
  * a filter naming a `blueprint_device` follows that slot.
  */
 function normalizeFilter(raw: unknown, at: string, json?: boolean): ResourceGroupFilter {
-  if (!isRecord(raw)) {
+  if (!isPlainObject(raw)) {
     failWith(`Invalid filter ${at}: expected an object.`, "invalid_filter", json);
   }
   const fromBlueprint = raw.from_blueprint === undefined ? Boolean(raw.blueprint_device) : raw.from_blueprint === true;
@@ -102,7 +99,7 @@ function normalizeFilter(raw: unknown, at: string, json?: boolean): ResourceGrou
 }
 
 function normalizeColumn(raw: unknown, at: string, json?: boolean): ResourceGroupColumn {
-  if (!isRecord(raw) || !COLUMN_TYPES.includes(raw.type as ColumnType)) {
+  if (!isPlainObject(raw) || !COLUMN_TYPES.includes(raw.type as ColumnType)) {
     failWith(`Invalid column ${at}: "type" must be one of ${COLUMN_TYPES.join(", ")}.`, "invalid_filter", json);
   }
   const type = raw.type as ColumnType;
@@ -121,7 +118,7 @@ function normalizeColumn(raw: unknown, at: string, json?: boolean): ResourceGrou
 function normalizeGroups(raw: unknown[], kind: FilterKind, json?: boolean): ResourceGroup[] {
   return raw.map((group, index) => {
     const at = `in ${kind} group ${index + 1}`;
-    if (!isRecord(group) || !Array.isArray(group.filters) || !Array.isArray(group.data)) {
+    if (!isPlainObject(group) || !Array.isArray(group.filters) || !Array.isArray(group.data)) {
       failWith(`Invalid ${kind} group ${index + 1}: expected an object with "filters" and "data" arrays.`, "invalid_filter", json);
     }
     return {
@@ -271,7 +268,7 @@ function checkEntitySource(source: Record<string, unknown>, at: string, json?: b
 function normalizeEntitySources(raw: unknown[], json?: boolean): ResourceEntry[] {
   return raw.map((source, index) => {
     const at = `entity source ${index + 1}`;
-    if (!isRecord(source) || !text(source.id)) {
+    if (!isPlainObject(source) || !text(source.id)) {
       failWith(`Invalid ${at}: expected an object with "id" (an entity or a Blueprint entity slot ID).`, "invalid_entity_source", json);
     }
     checkEntitySource(source, at, json);

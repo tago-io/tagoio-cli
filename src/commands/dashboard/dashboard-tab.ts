@@ -47,6 +47,11 @@ function parseType(type: string | undefined, useJSON?: boolean): string | undefi
   return type === undefined ? undefined : TAB_TYPES[type];
 }
 
+/** TagoRUN users open this URL, so a typo or a `javascript:` link is refused, as `--icon` refuses one. */
+function isHttpsURL(text: string): boolean {
+  return URL.canParse(text) && new URL(text).protocol === "https:";
+}
+
 function hasChanges(options: IOptions): boolean {
   return options.type !== undefined || options.label !== undefined || options.link !== undefined;
 }
@@ -61,6 +66,9 @@ function validateFlags(key: string | undefined, options: IOptions): void {
   }
   if (options.label !== undefined && !options.label.trim()) {
     failWith("--label cannot be empty.", "invalid_value", options.json);
+  }
+  if (options.link !== undefined && !isHttpsURL(options.link)) {
+    failWith(`--link "${options.link}" is not an https:// URL.`, "invalid_link", options.json);
   }
   parseType(options.type, options.json);
 }

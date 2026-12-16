@@ -1,3 +1,6 @@
+import { type Server, createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { makeEnvironmentConfig } from "../../test-utils/mock-config.js";
@@ -81,6 +84,41 @@ describe("analysisEndpointCall", () => {
     expect(init.headers["content-type"]).toBe("application/json");
   });
 
+  test("--content-type replaces the guessed type", async () => {
+    const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
+    await analysisEndpointCall(A, "/orders", { method: "POST", body: "42", contentType: "text/plain" });
+
+    expect(sentRequest()[1].headers["content-type"]).toBe("text/plain");
+  });
+
+  test("a form body goes out with the form content type", async () => {
+    const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
+    await analysisEndpointCall(A, "/orders", { method: "POST", body: "qty=3&tag=a", contentType: "application/x-www-form-urlencoded" });
+
+    const [, init] = sentRequest();
+    expect(init.body).toBe("qty=3&tag=a");
+    expect(init.headers["content-type"]).toBe("application/x-www-form-urlencoded");
+  });
+
+  test("a redirect is reported with its Location and not followed", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 302, headers: { location: "https://example.com/elsewhere" } }));
+    const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
+    await analysisEndpointCall(A, "x", {});
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentRequest()[1].redirect).toBe("manual");
+    expect(infoMSGMock).toHaveBeenCalledWith("HTTP 302: redirect to https://example.com/elsewhere, not followed");
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  test("--json returns the redirect status and Location", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 307, headers: { location: "/elsewhere" } }));
+    const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
+    await analysisEndpointCall(A, "x", { json: true, method: "POST", body: "{}" });
+
+    expect(JSON.parse(written())).toEqual({ status: 307, headers: expect.objectContaining({ location: "/elsewhere" }), body: "" });
+  });
+
   test("--as signs in as the Run user for a short session and sends that token", async () => {
     const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
     await analysisEndpointCall(A, undefined, { as: "u1" });
@@ -159,11 +197,48 @@ describe("analysisEndpointCall", () => {
     ["a query without =", A, { query: ["page"] }, "invalid_query"],
     ["a GET with a body", A, { body: "x" }, "invalid_flag"],
     ["--body with --body-file", A, { body: "x", bodyFile: "/tmp/x", method: "POST" }, "conflicting_flags"],
+    ["--content-type without a body", A, { contentType: "text/plain", method: "POST" }, "invalid_flag"],
+    ["an empty --content-type", A, { body: "x", contentType: " ", method: "POST" }, "invalid_value"],
   ])("%s fails before any request", async (_label, analysis, options, code) => {
     const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
 
     await expect(analysisEndpointCall(analysis, undefined, { ...options, json: true })).rejects.toThrow(`json:${code}:`);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(resourcesInstance.run.loginAsUser).not.toHaveBeenCalled();
+  });
+
+  describe("with the real fetch", () => {
+    const servers: Server[] = [];
+
+    const listen = async (handler: Parameters<typeof createServer>[1]): Promise<string> => {
+      const server = createServer(handler);
+      servers.push(server);
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    };
+
+    afterEach(() => {
+      for (const server of servers.splice(0)) {
+        server.close();
+      }
+    });
+
+    test("the redirect target never receives a request", async () => {
+      vi.unstubAllGlobals();
+      const targetHits: string[] = [];
+      const target = await listen((request, response) => {
+        targetHits.push(request.url ?? "");
+        response.end("target");
+      });
+      const api = await listen((_request, response) => {
+        response.writeHead(302, { location: `${target}/elsewhere` }).end();
+      });
+      getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig({ profileToken: PROFILE_TOKEN, profileRegion: { api, sse: api } }));
+      const { analysisEndpointCall } = await import("./analysis-endpoint-call.js");
+      await analysisEndpointCall(A, "x", {});
+
+      expect(targetHits).toEqual([]);
+      expect(infoMSGMock).toHaveBeenCalledWith(`HTTP 302: redirect to ${target}/elsewhere, not followed`);
+    });
   });
 });

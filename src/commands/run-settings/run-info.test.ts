@@ -78,6 +78,15 @@ describe("runInfo", () => {
     });
   });
 
+  test("a reworded not-configured message still means no custom domain, without a warning", async () => {
+    resourcesInstance.run.getCustomDomain.mockRejectedValue("Custom domain is not configured");
+    const { runInfo } = await import("./run-info.js");
+    await runInfo({ json: true });
+
+    expect(writeStatusMock).not.toHaveBeenCalled();
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toMatchObject({ custom_domain: null });
+  });
+
   test("a custom domain is joined from subdomain and domain", async () => {
     resourcesInstance.run.getCustomDomain.mockResolvedValue({ subdomain: "portal", domain: "acme.com", active: false });
     const { runInfo } = await import("./run-info.js");

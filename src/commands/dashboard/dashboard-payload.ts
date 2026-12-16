@@ -1,4 +1,5 @@
 import { readJSONFlagSource } from "../../lib/json-flag-source.js";
+import { isPlainObject } from "../../lib/is-plain-object.js";
 import { errorHandler, errorHandlerJSON } from "../../lib/messages.js";
 import { parseJSONFlag } from "../../lib/parse-json-flag.js";
 
@@ -63,7 +64,7 @@ function parseTabPair(pair: string, json?: boolean): DashboardTab {
  */
 function parseTabList(raw: unknown[], json?: boolean): DashboardTab[] {
   return raw.map((tab, index) => {
-    const record = (typeof tab === "object" && tab !== null && !Array.isArray(tab) ? tab : {}) as Record<string, unknown>;
+    const record = isPlainObject(tab) ? tab : {};
     if (typeof record.key !== "string" || !record.key || typeof record.value !== "string" || !record.value) {
       failWith(`Invalid tab ${index + 1}: expected an object with "key" and "value".`, "invalid_tab", json);
     }

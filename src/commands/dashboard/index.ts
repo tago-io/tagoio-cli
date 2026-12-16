@@ -185,7 +185,7 @@ Example:
     .option("--env, --environment [environment]", "environment from config.js")
     .option("--type <type>", "dashboard, link, hidden or single_widget")
     .option("--label <label>", "name shown on the tab")
-    .option("--link <url>", "URL a link tab opens")
+    .option("--link <url>", "https:// URL a link tab opens")
     .option("--create", "add the tab instead of changing an existing one")
     .option("--silent", "do not prompt (requires the dashboard ID)")
     .option("--json", "return result as json")
