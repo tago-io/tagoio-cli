@@ -159,6 +159,12 @@ Example:
     a URL in value. platform_visibility, when set, is all, desktop or mobile.
     Conditions are { "tag_key": "...", "tag_value": "..." } pairs.
 
+    width, when set, is third, half, two_thirds or full: the part of a Grid
+    row the button takes. A row holds one full width, and a button that does
+    not fit starts the next row. Once any button has a width, a button without
+    one counts as a third and isInNewLine is ignored; with no width anywhere,
+    isInNewLine starts a new row and rows hold up to three buttons.
+
     Buttons without an id get a new one. Other fields are saved as given.
 
     Only buttons the file adds or changes are checked. A button left exactly as
@@ -184,7 +190,7 @@ Example:
     .option("--color <color>", "icon color, e.g. #A6A6A6")
     .option("--background <color>", "color of the tile behind the icon, e.g. #B58282")
     .option("--platform <platform>", "all, desktop or mobile (default: all)")
-    .option("--new-line", "start a new line of buttons with this one (Grid layout only)")
+    .option("--width <width>", "part of a Grid row the button takes: third, half, two_thirds or full (default: full)")
     .option("--starts-hidden", "keep the button under the expand arrow until the user pins it")
     .option("--position <number>", "1-based position (default: last)")
     .option("-k, --tagkey <key>", "show only to users with this tag key (pairs with --tagvalue)", cmdRepeatableValue, [])
@@ -200,6 +206,13 @@ Example:
     The wifi type needs Enable setup Wi-Fi device turned on, in the Setup
     Wi-Fi Device tab under Connection Settings.
 
+    --width sizes the tile in the Grid layout. A row holds one full width:
+    three thirds, two halves, or a third and two thirds. A button that does
+    not fit starts the next row, and a stored button without a width counts
+    as a third. The default is full, one button per row; the Admin gives a
+    new button a third. Every button this command adds has a width, so rows
+    break by width, not by isInNewLine.
+
     --starts-hidden only has an effect when users can hide buttons; turn that
     on with run-sidebar-layout --allow-hide.
 
@@ -208,6 +221,7 @@ Example:
     $ tagoio run-sidebar-add --text Docs --type external --value https://docs.tago.io --position 1
     $ tagoio run-sidebar-add --text Admin --type dashboard --value 6ae33b8810a1f8000c7eee2c -k access -v admin
     $ tagoio run-sidebar-add --text Setup --type wifi --icon wifi --background "#B58282" --starts-hidden
+    $ tagoio run-sidebar-add --text Alerts --type dashboard --value 6ae33b8710a1f8000c7eedb8 --width half
        `,
     );
 
@@ -225,8 +239,9 @@ Example:
       "after",
       `
     Without arguments it shows the current layout. Grid shows tiles with the
-    label under the icon, up to three per row; List shows rows with the label
-    beside the icon. The layout applies to the whole sidebar.
+    label under the icon, sized by each button's width (see
+    'run-sidebar-add --help'); List shows rows with the label beside the icon.
+    The layout applies to the whole sidebar.
 
 Example:
     $ tagoio run-sidebar-layout

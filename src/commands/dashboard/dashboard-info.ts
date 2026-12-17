@@ -58,6 +58,11 @@ function describeSlot(slot: BlueprintSlot): string {
   return `${slot.name} [${slot.id}] (${slot.type ?? "device"}${conditions ? `: ${conditions}` : ""}${filters ? `; filtered by ${filters}` : ""})`;
 }
 
+/** The Admin's "Show each device selector". It reads a missing or unknown value as "always". */
+function deviceSelectorText(behavior: unknown): string {
+  return behavior === "more_than_one" ? "only when there's more than one" : "always";
+}
+
 async function dashboardInfo(idArg: string | undefined, options: IOptions) {
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
@@ -110,6 +115,7 @@ async function dashboardInfo(idArg: string | undefined, options: IOptions) {
     tags: info.tags?.length ?? 0,
     title_bar: (info.theme as { header_autohide?: boolean } | null)?.header_autohide ? "auto-hide" : "always shown",
     background: (info.background as { color?: string } | null)?.color ?? "default",
+    ...(info.type === "blueprint" ? { device_selector: deviceSelectorText(info.blueprint_device_behavior) } : {}),
     created_at: mapDate(info.created_at, options),
     updated_at: mapDate(info.updated_at, options),
   };

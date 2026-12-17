@@ -1,6 +1,6 @@
 import { successMSG } from "../../lib/messages.js";
 import { parseIcon } from "../dashboard/dashboard-payload.js";
-import { buildTagPairs } from "../devices/device-edit.js";
+import { buildTagPairs } from "../../lib/tag-pairs.js";
 import { connectProfile, failWith, writeJSON } from "../../lib/command-helpers.js";
 import { parseWholeNumber } from "../../lib/parse-whole-number.js";
 import { requireInput } from "./run-settings-lib.js";
@@ -12,6 +12,7 @@ import {
   findButtonProblem,
   generateButtonId,
   SIDEBAR_PLATFORMS,
+  SIDEBAR_WIDTHS,
   loadSidebar,
   saveSidebar,
   toStoredType,
@@ -26,7 +27,7 @@ interface IOptions {
   icon?: string;
   background?: string;
   platform?: string;
-  newLine?: boolean;
+  width?: string;
   startsHidden?: boolean;
   position?: string;
   tagkey?: string[];
@@ -43,6 +44,17 @@ function resolvePlatform(platform: string | undefined, useJSON?: boolean): strin
     failWith(`--platform "${platform}" is not one of: ${SIDEBAR_PLATFORMS.join(", ")}.`, "invalid_button", useJSON);
   }
   return platform;
+}
+
+/** Checks --width here, so the error names the flag. A new button fills its row unless told otherwise. */
+function resolveWidth(width: string | undefined, useJSON?: boolean): string {
+  if (width === undefined) {
+    return "full";
+  }
+  if (!(SIDEBAR_WIDTHS as readonly string[]).includes(width)) {
+    failWith(`--width "${width}" is not one of: ${SIDEBAR_WIDTHS.join(", ")}.`, "invalid_button", useJSON);
+  }
+  return width;
 }
 
 /** Checks --type in the terms the user typed it, before mapping it to the stored value. */
@@ -96,14 +108,14 @@ function optionalFields(options: IOptions): Record<string, unknown> {
   return fields;
 }
 
-/** Builds the button with the Admin's defaults for a new one, and checks it. */
+/** Builds the button with the Admin's defaults for a new one, except width (full, where the Admin uses third), and checks it. */
 function buildButton(options: IOptions): SidebarButton {
   const button = {
     id: generateButtonId(),
     text: requireInput(options.text, "--text", options.json),
     type: resolveType(options.type, options.json),
-    width: "third",
-    isInNewLine: Boolean(options.newLine),
+    width: resolveWidth(options.width, options.json),
+    isInNewLine: false,
     platform_visibility: resolvePlatform(options.platform, options.json),
     ...optionalFields(options),
   };

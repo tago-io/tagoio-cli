@@ -117,6 +117,28 @@ describe("secretEdit", () => {
     ]);
   });
 
+  test("--append-tags adds a second value to a key that already has one", async () => {
+    resourcesInstance.secrets.info.mockResolvedValue({ tags: [{ key: "a", value: "1" }] });
+    resourcesInstance.secrets.edit.mockResolvedValue("Successfully Updated");
+    const { secretEdit } = await import("./secret-edit.js");
+    await secretEdit("sec1", { appendTags: true, tagkey: ["a"], tagvalue: ["2"] } as never);
+
+    expect(resourcesInstance.secrets.edit.mock.calls[0][1].tags).toEqual([
+      { key: "a", value: "1" },
+      { key: "a", value: "2" },
+    ]);
+  });
+
+  test("--merge-tags with --append-tags fails before any call", async () => {
+    const { secretEdit } = await import("./secret-edit.js");
+    await expect(secretEdit("sec1", { mergeTags: true, appendTags: true, tagkey: ["x"], tagvalue: ["1"], json: true } as never)).rejects.toThrow(
+      /conflicting_flags/,
+    );
+
+    expect(resourcesInstance.secrets.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.secrets.edit).not.toHaveBeenCalled();
+  });
+
   test("without --merge-tags the tag set is replaced and info is never read", async () => {
     resourcesInstance.secrets.edit.mockResolvedValue("Successfully Updated");
 

@@ -187,6 +187,44 @@ describe("runUserEdit", () => {
     ]);
   });
 
+  /** The case the --merge-tags help warns about: the user keeps access to only the organization passed. */
+  test("--merge-tags leaves a repeated key passed with only the new value", async () => {
+    resourcesInstance.run.userInfo.mockResolvedValue({
+      tags: [
+        { key: "organization_id", value: "A" },
+        { key: "env", value: "staging" },
+        { key: "organization_id", value: "B" },
+      ],
+    });
+    const { runUserEdit } = await import("./run-user-edit.js");
+    await runUserEdit("usr1", { mergeTags: true, tagkey: ["organization_id"], tagvalue: ["C"] } as never);
+
+    expect(resourcesInstance.run.userEdit.mock.calls[0][1].tags).toEqual([
+      { key: "organization_id", value: "C" },
+      { key: "env", value: "staging" },
+    ]);
+  });
+
+  test("--append-tags adds a second value to a key that already has one", async () => {
+    const { runUserEdit } = await import("./run-user-edit.js");
+    await runUserEdit("usr1", { appendTags: true, tagkey: ["access"], tagvalue: ["viewer"] } as never);
+
+    expect(resourcesInstance.run.userEdit.mock.calls[0][1].tags).toEqual([
+      { key: "access", value: "admin" },
+      { key: "access", value: "viewer" },
+    ]);
+  });
+
+  test("--merge-tags with --append-tags fails before any call", async () => {
+    const { runUserEdit } = await import("./run-user-edit.js");
+    await expect(runUserEdit("usr1", { mergeTags: true, appendTags: true, tagkey: ["x"], tagvalue: ["1"], json: true } as never)).rejects.toThrow(
+      /conflicting_flags/,
+    );
+
+    expect(resourcesInstance.run.userInfo).not.toHaveBeenCalled();
+    expect(resourcesInstance.run.userEdit).not.toHaveBeenCalled();
+  });
+
   test("without --merge-tags the tag set is replaced and userInfo is not called", async () => {
     const { runUserEdit } = await import("./run-user-edit.js");
     await runUserEdit("usr1", { tagkey: ["env"], tagvalue: ["prod"] } as never);

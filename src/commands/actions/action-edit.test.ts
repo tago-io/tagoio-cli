@@ -103,6 +103,28 @@ describe("actionEdit", () => {
     ]);
   });
 
+  test("--append-tags adds a second value to a key that already has one", async () => {
+    resourcesInstance.actions.info.mockResolvedValue({ tags: [{ key: "a", value: "1" }] });
+    resourcesInstance.actions.edit.mockResolvedValue("ok");
+    const { actionEdit } = await import("./action-edit.js");
+    await actionEdit("act1", { appendTags: true, tagkey: ["a"], tagvalue: ["2"] } as never);
+
+    expect(resourcesInstance.actions.edit.mock.calls[0][1].tags).toEqual([
+      { key: "a", value: "1" },
+      { key: "a", value: "2" },
+    ]);
+  });
+
+  test("--merge-tags with --append-tags fails before any call", async () => {
+    const { actionEdit } = await import("./action-edit.js");
+    await expect(actionEdit("act1", { mergeTags: true, appendTags: true, tagkey: ["x"], tagvalue: ["1"], json: true } as never)).rejects.toThrow(
+      /conflicting_flags/,
+    );
+
+    expect(resourcesInstance.actions.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.actions.edit).not.toHaveBeenCalled();
+  });
+
   test("without --merge-tags the tag set is replaced and info is never read", async () => {
     resourcesInstance.actions.edit.mockResolvedValue("ok");
 

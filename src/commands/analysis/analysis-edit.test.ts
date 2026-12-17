@@ -215,6 +215,26 @@ describe("analysisEdit", () => {
     ]);
   });
 
+  test("--append-tags adds a second value to a key that already has one", async () => {
+    const { analysisEdit } = await import("./analysis-edit.js");
+    await analysisEdit("ana1", { var: [], appendTags: true, tagkey: ["env"], tagvalue: ["staging"] } as never);
+
+    expect(resourcesInstance.analysis.edit.mock.calls[0][1].tags).toEqual([
+      { key: "env", value: "prod" },
+      { key: "env", value: "staging" },
+    ]);
+  });
+
+  test("--merge-tags with --append-tags fails before any call", async () => {
+    const { analysisEdit } = await import("./analysis-edit.js");
+    await expect(analysisEdit("ana1", { var: [], mergeTags: true, appendTags: true, tagkey: ["x"], tagvalue: ["1"], json: true } as never)).rejects.toThrow(
+      /conflicting_flags/,
+    );
+
+    expect(resourcesInstance.analysis.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.analysis.edit).not.toHaveBeenCalled();
+  });
+
   test("without --merge-tags the tag set is replaced and info is not called", async () => {
     const { analysisEdit } = await import("./analysis-edit.js");
     await analysisEdit("ana1", { var: [], tagkey: ["only"], tagvalue: ["this"] } as never);

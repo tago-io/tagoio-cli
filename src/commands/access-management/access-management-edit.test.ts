@@ -143,6 +143,26 @@ describe("accessManagementEdit", () => {
     ]);
   });
 
+  test("--append-tags adds a second value to a key that already has one", async () => {
+    const { accessManagementEdit } = await import("./access-management-edit.js");
+    await accessManagementEdit("acc1", { appendTags: true, tagkey: ["env"], tagvalue: ["staging"] } as never);
+
+    expect(resourcesInstance.accessManagement.edit.mock.calls[0][1].tags).toEqual([
+      { key: "env", value: "prod" },
+      { key: "env", value: "staging" },
+    ]);
+  });
+
+  test("--merge-tags with --append-tags fails before any call", async () => {
+    const { accessManagementEdit } = await import("./access-management-edit.js");
+    await expect(accessManagementEdit("acc1", { mergeTags: true, appendTags: true, tagkey: ["x"], tagvalue: ["1"], json: true } as never)).rejects.toThrow(
+      /conflicting_flags/,
+    );
+
+    expect(resourcesInstance.accessManagement.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.accessManagement.edit).not.toHaveBeenCalled();
+  });
+
   test("without --merge-tags the tag set is replaced and info is not called", async () => {
     const { accessManagementEdit } = await import("./access-management-edit.js");
     await accessManagementEdit("acc1", { tagkey: ["only"], tagvalue: ["this"] } as never);

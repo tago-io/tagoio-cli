@@ -150,6 +150,26 @@ describe("sqlEdit", () => {
     ]);
   });
 
+  test("--append-tags adds a second value to a key that already has one", async () => {
+    const { sqlEdit } = await import("./sql-edit.js");
+    await sqlEdit("sql1", { param: [], appendTags: true, tagkey: ["env"], tagvalue: ["staging"] } as never);
+
+    expect(resourcesInstance.sql.edit.mock.calls[0][1].tags).toEqual([
+      { key: "env", value: "prod" },
+      { key: "env", value: "staging" },
+    ]);
+  });
+
+  test("--merge-tags with --append-tags fails before any call", async () => {
+    const { sqlEdit } = await import("./sql-edit.js");
+    await expect(sqlEdit("sql1", { param: [], mergeTags: true, appendTags: true, tagkey: ["x"], tagvalue: ["1"], json: true } as never)).rejects.toThrow(
+      /conflicting_flags/,
+    );
+
+    expect(resourcesInstance.sql.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.sql.edit).not.toHaveBeenCalled();
+  });
+
   test("without --merge-tags the tag set is replaced", async () => {
     const { sqlEdit } = await import("./sql-edit.js");
     await sqlEdit("sql1", { param: [], tagkey: ["only"], tagvalue: ["this"] } as never);

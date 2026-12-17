@@ -2,7 +2,7 @@ import { infoMSG, writeStatus } from "../../lib/messages.js";
 import { ICON_HOST } from "../dashboard/dashboard-payload.js";
 import { connectProfile, writeJSON } from "../../lib/command-helpers.js";
 import { isPlainObject } from "../../lib/is-plain-object.js";
-import { type SidebarButton, loadSidebar, typeLabel } from "./sidebar-button.js";
+import { SIDEBAR_WIDTHS, type SidebarButton, loadSidebar, typeLabel } from "./sidebar-button.js";
 
 interface IOptions {
   environment?: string;
@@ -10,7 +10,7 @@ interface IOptions {
 }
 
 const MAX_TARGET_WIDTH = 60;
-const HEADERS = ["#", "Text", "Action", "Target", "Icon", "Platform", "Conditions", "New line", "Hidden", "ID"];
+const HEADERS = ["#", "Text", "Action", "Target", "Icon", "Platform", "Conditions", "Width", "New line", "Hidden", "ID"];
 
 function asText(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -35,7 +35,22 @@ function describeIcon(button: Record<string, unknown>): string {
   return setIcon && setIcon[1] === ICON_HOST ? setIcon[2] : "custom";
 }
 
-function toRow(entry: SidebarButton, index: number): string[] {
+function hasWidth(entry: unknown): boolean {
+  return isPlainObject(entry) && (SIDEBAR_WIDTHS as readonly unknown[]).includes(entry.width);
+}
+
+/**
+ * Width and New line as TagoRUN lays them out. Once any button has a width,
+ * a button without one is drawn as a third and isInNewLine is ignored.
+ */
+function layoutCells(button: Record<string, unknown>, usesWidths: boolean): string[] {
+  if (!usesWidths) {
+    return ["", button.isInNewLine ? "yes" : "no"];
+  }
+  return [hasWidth(button) ? String(button.width) : "third", "-"];
+}
+
+function toRow(entry: SidebarButton, index: number, usesWidths: boolean): string[] {
   // The API stores anything in the list, even null; such an entry shows as an empty row.
   const button: Record<string, unknown> = isPlainObject(entry) ? entry : {};
   return [
@@ -47,7 +62,7 @@ function toRow(entry: SidebarButton, index: number): string[] {
     describeIcon(button),
     asText(button.platform_visibility) || "all",
     String(Array.isArray(button.conditions) ? button.conditions.length : 0),
-    button.isInNewLine ? "yes" : "no",
+    ...layoutCells(button, usesWidths),
     button.starts_hidden === true ? "yes" : "no",
     asText(button.id),
   ];
@@ -83,7 +98,8 @@ async function runSidebarList(options: IOptions): Promise<void> {
   }
 
   infoMSG(`Sidebar buttons: ${buttons.length}`);
-  printTable(buttons.map(toRow));
+  const usesWidths = buttons.some(hasWidth);
+  printTable(buttons.map((button, index) => toRow(button, index, usesWidths)));
 }
 
 export { runSidebarList };

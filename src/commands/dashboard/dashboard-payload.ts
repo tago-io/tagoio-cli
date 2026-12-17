@@ -23,6 +23,7 @@ interface PayloadOptions {
   tabsFile?: string;
   blueprintDevices?: string;
   blueprintDevicesFile?: string;
+  blueprintDeviceBehavior?: string;
   icon?: string;
   iconColor?: string;
   background?: string;
@@ -119,6 +120,20 @@ function parseBlueprintDevices(options: PayloadOptions): unknown[] | undefined {
 }
 
 /**
+ * The Admin's "Show each device selector": "Always" or "Only when there's more
+ * than one". Probed: the API stores any string here, so the CLI checks it.
+ */
+const DEVICE_BEHAVIORS: readonly string[] = ["always", "more_than_one"];
+
+function parseDeviceBehavior(options: PayloadOptions): string | undefined {
+  const behavior = options.blueprintDeviceBehavior;
+  if (behavior !== undefined && !DEVICE_BEHAVIORS.includes(behavior)) {
+    failWith(`--blueprint-device-behavior "${behavior}" is not one of: ${DEVICE_BEHAVIORS.join(", ")}.`, "invalid_value", options.json);
+  }
+  return behavior;
+}
+
+/**
  * @description Reads `--icon` (an icon name such as "wifi", or an https URL)
  * and `--icon-color` (a hex color). Returns only the parts given, or
  * `undefined` without either flag, so the caller merges them over the stored icon.
@@ -173,5 +188,5 @@ function buildBackground(stored: unknown, color: string | null): Record<string, 
   return color === null ? base : { ...base, color };
 }
 
-export { buildBackground, ICON_HOST, parseBackground, parseBlueprintDevices, parseIcon, parseTabs };
+export { buildBackground, ICON_HOST, parseBackground, parseBlueprintDevices, parseDeviceBehavior, parseIcon, parseTabs };
 export type { DashboardIcon, DashboardTab };

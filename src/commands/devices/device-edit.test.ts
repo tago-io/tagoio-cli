@@ -122,6 +122,51 @@ describe("deviceEdit", () => {
     expect(sentTags).toHaveLength(3);
   });
 
+  test("--merge-tags keeps every value of a repeated key it was not given", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({
+      tags: [
+        { key: "site", value: "hq" },
+        { key: "type", value: "old" },
+        { key: "site", value: "lab" },
+      ],
+    });
+    resourcesInstance.devices.edit.mockResolvedValue("updated");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-1", { tagkey: ["type"], tagvalue: ["sensor"], mergeTags: true } as never);
+
+    expect(resourcesInstance.devices.edit.mock.calls[0][1].tags).toEqual([
+      { key: "site", value: "hq" },
+      { key: "type", value: "sensor" },
+      { key: "site", value: "lab" },
+    ]);
+  });
+
+  test("--append-tags adds a second value to a key that already has one", async () => {
+    resourcesInstance.devices.info.mockResolvedValue({ tags: [{ key: "site", value: "hq" }] });
+    resourcesInstance.devices.edit.mockResolvedValue("updated");
+
+    const { deviceEdit } = await import("./device-edit.js");
+    await deviceEdit("dev-1", { tagkey: ["site"], tagvalue: ["lab"], appendTags: true } as never);
+
+    expect(resourcesInstance.devices.edit.mock.calls[0][1].tags).toEqual([
+      { key: "site", value: "hq" },
+      { key: "site", value: "lab" },
+    ]);
+  });
+
+  test("--merge-tags with --append-tags fails before any call", async () => {
+    const { deviceEdit } = await import("./device-edit.js");
+    await expect(deviceEdit("dev-1", { tagkey: ["x"], tagvalue: ["1"], mergeTags: true, appendTags: true, json: true } as never)).rejects.toThrow(
+      /cannot be used together/,
+    );
+
+    expect(errorHandlerJSONMock).toHaveBeenCalledWith(expect.any(String), "conflicting_flags");
+
+    expect(resourcesInstance.devices.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.devices.edit).not.toHaveBeenCalled();
+  });
+
   test("--mutable-regex on a hybrid device sends mutable_variable_regex", async () => {
     resourcesInstance.devices.info.mockResolvedValue({ type: "hybrid" });
     resourcesInstance.devices.edit.mockResolvedValue("ok");

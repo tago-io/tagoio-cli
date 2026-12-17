@@ -80,6 +80,7 @@ Example:
     .option("--blueprint", "create a Blueprint dashboard instead of a Normal one")
     .option("--blueprint-devices <json>", "Blueprint slots as a JSON array (needs --blueprint)")
     .option("--blueprint-devices-file <path>", "read the Blueprint slots from a JSON file instead")
+    .option("--blueprint-device-behavior <always|more_than_one>", "when each device selector shows (needs --blueprint)")
     .option("--tab <key=Label>", "tab to create (repeatable)", cmdRepeatableValue, [])
     .option("--tabs <json>", "tabs as a JSON array, for a type such as single_widget")
     .option("--tabs-file <path>", "read the tabs from a JSON file instead")
@@ -114,10 +115,16 @@ Example:
     (not its ID), and only options whose "tag_key" tag holds the ID picked
     there are offered.
 
+    --blueprint-device-behavior is the Admin's "Show each device selector":
+    "always" (the default) shows every selector; "more_than_one" hides a
+    selector with one option or none, and the whole bar when every selector
+    is hidden.
+
 Example:
     $ tagoio dashboard-create "Fleet Overview" --tab main=Overview --tab alerts=Alerts
     $ tagoio db-crt "Customer" --blueprint \\
-        --blueprint-devices '[{"name":"customer","type":"device","conditions":[{"key":"device_type","value":"customer"}]}]'
+        --blueprint-devices '[{"name":"customer","type":"device","conditions":[{"key":"device_type","value":"customer"}]}]' \\
+        --blueprint-device-behavior more_than_one
        `,
     );
 
@@ -133,6 +140,7 @@ Example:
     .option("--tabs-file <path>", "read the tabs from a JSON file instead")
     .option("--blueprint-devices <json>", "replace the Blueprint slots with a JSON array (Blueprint dashboards only)")
     .option("--blueprint-devices-file <path>", "read the Blueprint slots from a JSON file instead")
+    .option("--blueprint-device-behavior <always|more_than_one>", "when each device selector shows (Blueprint dashboards only)")
     .option("--visible", "show the dashboard in the sidebar")
     .option("--hidden", "hide the dashboard from the sidebar")
     .option("--icon <name|url>", 'sidebar icon: a name such as "wifi", or an https URL (keeps the stored color)')
@@ -142,7 +150,8 @@ Example:
     .option("--background <color>", 'background color, such as "#F5F7F8", or "default" for the TagoRUN background')
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
-    .option("--merge-tags", "merge given tags into existing ones (default: replace the tag set)")
+    .option("--merge-tags", "keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)")
+    .option("--append-tags", "keep existing tags; a key passed is added again with the new value (repeated keys allowed)")
     .option("--silent", "do not prompt (requires the dashboard ID)")
     .option("--json", "return result as json")
     .action(dashboardEdit)
@@ -156,6 +165,9 @@ Example:
 
     A tab's "conditions" limit who sees it in TagoRUN; see 'dashboard-create --help'.
     To change one tab and keep the rest, use 'dashboard-tab'.
+
+    --blueprint-device-behavior is the Admin's "Show each device selector";
+    see 'dashboard-create --help'.
 
     --header-autohide is the Admin's Auto-hide title bar. It applies to
     everyone who opens the dashboard, in the Admin and in TagoRUN; the TagoRUN
@@ -171,6 +183,7 @@ Example:
     $ tagoio db-ed 62151835435d540010b768c4 --tabs '[{"key":"app","value":"App","type":"single_widget"}]'
     $ tagoio db-ed 62151835435d540010b768c4 --tabs-file tabs.json
     $ tagoio db-ed 62151835435d540010b768c4 --blueprint-devices-file slots.json
+    $ tagoio db-ed 62151835435d540010b768c4 --blueprint-device-behavior always
     $ tagoio db-ed 62151835435d540010b768c4 --header-autohide
     $ tagoio db-ed 62151835435d540010b768c4 --background "#F5F7F8"
        `,

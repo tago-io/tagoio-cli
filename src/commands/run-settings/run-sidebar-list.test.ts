@@ -77,10 +77,25 @@ describe("runSidebarList", () => {
 
     const lines = writeStatusMock.mock.calls.map(([line]) => String(line));
     expect(stdoutSpy).not.toHaveBeenCalled();
-    expect(lines[0]).toMatch(/^#\s+Text\s+Action\s+Target\s+Icon\s+Platform\s+Conditions\s+New line\s+Hidden\s+ID$/);
+    expect(lines[0]).toMatch(/^#\s+Text\s+Action\s+Target\s+Icon\s+Platform\s+Conditions\s+Width\s+New line\s+Hidden\s+ID$/);
     expect(lines[1]).toMatch(/^1\s+Home\s+dashboard\s+6ae33b8810a1f8000c7eee2c\s+all\s+1\s+no\s+no\s+a1$/);
     // A legacy button shows its href as the target and "disabled" for type "".
     expect(lines[2]).toMatch(/^2\s+Users\s+disabled\s+users\s+all\s+0\s+no\s+no$/);
+  });
+
+  test("once a button has a width, shows the layout TagoRUN draws", async () => {
+    resourcesInstance.run.info.mockResolvedValue({
+      sidebar_buttons: [
+        { id: "w1", text: "Wide", type: "wifi", width: "two_thirds" },
+        { id: "w2", text: "Old", type: "wifi", isInNewLine: true },
+      ],
+    });
+    const { runSidebarList } = await import("./run-sidebar-list.js");
+    await runSidebarList({});
+
+    const lines = writeStatusMock.mock.calls.map(([line]) => String(line));
+    expect(lines[1]).toMatch(/^1\s+Wide\s+Wi-Fi setup\s+all\s+0\s+two_thirds\s+-\s+no\s+w1$/);
+    expect(lines[2]).toMatch(/^2\s+Old\s+Wi-Fi setup\s+all\s+0\s+third\s+-\s+no\s+w2$/);
   });
 
   /** Admin v2026.12.08: icons from the icon sets live on one host; anything else is a custom icon. */

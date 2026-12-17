@@ -174,7 +174,8 @@ Example:
     .option("--reset-password", "prompt for a new password and replace the stored one")
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
-    .option("--merge-tags", "merge given tags into existing ones (default: replace the tag set)")
+    .option("--merge-tags", "keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)")
+    .option("--append-tags", "keep existing tags; a key passed is added again with the new value (repeated keys allowed)")
     .option("--silent", "do not prompt (requires the run user ID; cannot be used with --reset-password)")
     .option("--json", "return result as json")
     .action(runUserEdit)
@@ -182,7 +183,11 @@ Example:
       "after",
       `
     Tags REPLACE the existing set by default. Run users often carry tags that
-    grant portal access, so pass --merge-tags to keep the ones you do not name.
+    grant portal access, so pass --merge-tags or --append-tags to keep the ones
+    you do not name. --merge-tags leaves a key passed with only the new value,
+    even if it was stored more than once: -k organization_id --merge-tags on a
+    user with two organization_id tags keeps one. To add an organization, use
+    --append-tags, which adds the key again with the new value.
 
     --reset-password prompts for the new password with the input masked, so it
     needs a terminal. Every other edit works under --silent.
@@ -196,6 +201,7 @@ Example:
     $ tagoio run-user-edit 62151835435d540010b768c4 --reset-password
     $ tagoio run-user-edit 62151835435d540010b768c4 --deactivate
     $ tagoio run-user-edit 62151835435d540010b768c4 -k env -v staging --merge-tags
+    $ tagoio run-user-edit 62151835435d540010b768c4 -k organization_id -v 6420a1b2c3d4e5f601234567 --append-tags
        `,
     );
 

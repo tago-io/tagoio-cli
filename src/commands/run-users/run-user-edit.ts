@@ -2,8 +2,8 @@ import { Resources, type UserInfo } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
+import { assertTagMode, buildTagPairs, combineTags, readsStoredTags } from "../../lib/tag-pairs.js";
 import { pickRunUserIDFromTagoIO } from "../../prompt/pick-run-user-id-from-tagoio.js";
-import { buildTagPairs, mergeTags } from "../devices/device-edit.js";
 import { resolveRunUserPassword } from "./run-user-password.js";
 
 interface IOptions {
@@ -19,6 +19,7 @@ interface IOptions {
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
+  appendTags?: boolean;
   silent?: boolean;
   json?: boolean;
 }
@@ -54,6 +55,7 @@ function buildFieldPatch(options: IOptions): UserEditPatch {
 }
 
 async function runUserEdit(idArg: string | undefined, options: IOptions) {
+  assertTagMode(options);
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", options.json);
@@ -86,11 +88,11 @@ async function runUserEdit(idArg: string | undefined, options: IOptions) {
 
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
-    if (options.mergeTags) {
+    if (readsStoredTags(options)) {
       // Probed users carry access=admin, organization_id and visualize_user, so
-      // a replace drops authorization data. Only the merge path reads first.
+      // a replace drops authorization data. Only merge and append read first.
       const info = await resources.run.userInfo(id);
-      patch.tags = mergeTags(info?.tags ?? [], incoming);
+      patch.tags = combineTags(info?.tags ?? [], incoming, options);
     } else {
       patch.tags = incoming;
     }

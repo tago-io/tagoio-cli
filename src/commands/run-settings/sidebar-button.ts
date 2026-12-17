@@ -15,6 +15,11 @@ import { readRunSettings, saveRunSettings } from "./run-settings-lib.js";
  */
 const SIDEBAR_BUTTON_TYPES = ["", "dashboard", "iframe", "html", "external", "wifi"] as const;
 const SIDEBAR_PLATFORMS = ["all", "desktop", "mobile"] as const;
+/**
+ * The part of a Grid row a button takes, read from TagoRUN's own code: a row
+ * holds 6 units, and these take 2, 3, 4 and 6. TagoRUN ignores any other value.
+ */
+const SIDEBAR_WIDTHS = ["third", "half", "two_thirds", "full"] as const;
 
 type SidebarButtonType = (typeof SIDEBAR_BUTTON_TYPES)[number];
 type SidebarPlatform = (typeof SIDEBAR_PLATFORMS)[number];
@@ -114,6 +119,15 @@ function conditionsProblem(button: Record<string, unknown>): string | undefined 
   return 'conditions must be an array of { "tag_key": "...", "tag_value": "..." }';
 }
 
+function widthProblem(button: Record<string, unknown>): string | undefined {
+  const width = button.width;
+  // The API may store null for a button without a width.
+  if (width === undefined || width === null || (SIDEBAR_WIDTHS as readonly unknown[]).includes(width)) {
+    return undefined;
+  }
+  return `width ${JSON.stringify(width)} is not one of: ${SIDEBAR_WIDTHS.join(", ")}`;
+}
+
 function startsHiddenProblem(button: Record<string, unknown>): string | undefined {
   const startsHidden = button.starts_hidden;
   return startsHidden === undefined || typeof startsHidden === "boolean" ? undefined : "starts_hidden must be true or false";
@@ -130,7 +144,7 @@ function findButtonProblem(item: unknown): string | undefined {
   if (item.id !== undefined && !(typeof item.id === "string" && item.id)) {
     return "id must be a non-empty string; leave it out to get a new one";
   }
-  return typeProblem(item) ?? platformProblem(item) ?? valueProblem(item) ?? conditionsProblem(item) ?? startsHiddenProblem(item);
+  return typeProblem(item) ?? platformProblem(item) ?? valueProblem(item) ?? conditionsProblem(item) ?? widthProblem(item) ?? startsHiddenProblem(item);
 }
 
 /** The button's text for messages. Stored buttons may have none, since the API does not require it. */
@@ -316,6 +330,7 @@ async function saveSidebar(resources: Resources, buttons: SidebarButton[], useJS
 export {
   CLI_TYPES,
   SIDEBAR_PLATFORMS,
+  SIDEBAR_WIDTHS,
   assertDashboardsExist,
   assignMissingIds,
   buttonName,

@@ -140,7 +140,8 @@ Example:
     .option("--deactivate", "mark the policy inactive — reversible, unlike deleting")
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
-    .option("--merge-tags", "merge given tags into existing ones (default: replace the tag set)")
+    .option("--merge-tags", "keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)")
+    .option("--append-tags", "keep existing tags; a key passed is added again with the new value (repeated keys allowed)")
     .option("--silent", "do not prompt (requires the policy ID)")
     .option("--json", "return result as json")
     .action(accessManagementEdit)
@@ -151,8 +152,9 @@ Example:
     them, since half a permission set is not a meaningful thing to have. Pass
     every permission you want the policy to keep.
 
-    Tags replace by default too, but --merge-tags keeps the ones you do not
-    name.
+    Tags replace by default too. --merge-tags and --append-tags keep the ones
+    you do not name: with --merge-tags a key passed keeps only the new value, and
+    with --append-tags it is added again, so repeated keys are allowed.
 
     --deactivate is the reversible way to stop a policy granting anything.
     Prefer it over deleting when you might want the policy back.

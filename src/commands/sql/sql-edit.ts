@@ -2,8 +2,8 @@ import { Resources, type SQLCreateInfo } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
+import { assertTagMode, buildTagPairs, combineTags } from "../../lib/tag-pairs.js";
 import { pickSQLIDFromTagoIO } from "../../prompt/pick-sql-id-from-tagoio.js";
-import { buildTagPairs, mergeTags } from "../devices/device-edit.js";
 import { parseSQLParams, resolveQuery } from "./sql-payload.js";
 
 interface IOptions {
@@ -22,6 +22,7 @@ interface IOptions {
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
+  appendTags?: boolean;
   silent?: boolean;
   json?: boolean;
 }
@@ -52,6 +53,7 @@ function hasPatch(options: IOptions): boolean {
 }
 
 async function sqlEdit(idArg: string | undefined, options: IOptions) {
+  assertTagMode(options);
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", options.json);
@@ -122,8 +124,8 @@ async function sqlEdit(idArg: string | undefined, options: IOptions) {
 
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
-    // The record was already read for the PUT, so merging costs no extra call.
-    payload.tags = options.mergeTags ? mergeTags(current.tags ?? [], incoming) : incoming;
+    // The record was already read for the PUT, so merging or appending costs no extra call.
+    payload.tags = combineTags(current.tags ?? [], incoming, options);
   } else if (current.tags) {
     payload.tags = current.tags;
   }

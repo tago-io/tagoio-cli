@@ -1,8 +1,9 @@
-import { Resources, type DeviceEditInfo, type DeviceInfo, type TagsObj } from "@tago-io/sdk";
+import { Resources, type DeviceEditInfo, type DeviceInfo } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
 import { resolvePayloadDecoderFlags } from "../../lib/payload-decoder.js";
+import { assertTagMode, buildTagPairs, combineTags, readsStoredTags } from "../../lib/tag-pairs.js";
 import { pickDeviceIDFromTagoIO } from "../../prompt/pick-device-id-from-tagoio.js";
 import { MISSING_REGEX_CODE, MISSING_REGEX_MESSAGE, assertRetentionInRange, usesChunks } from "./device-create.js";
 
@@ -21,6 +22,7 @@ interface IOptions {
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
+  appendTags?: boolean;
   silent?: boolean;
   json?: boolean;
 }
@@ -41,20 +43,6 @@ function failWith(message: string, code: string, useJSON: boolean): never {
     errorHandlerJSON(message, code);
   }
   errorHandler(message);
-}
-
-/** Zips the repeatable `--tagkey`/`--tagvalue` arrays into the SDK tag shape, by index. */
-function buildTagPairs(keys?: string[], values?: string[]): TagsObj[] {
-  return (keys ?? []).map((key, index) => ({ key, value: values?.[index] ?? "" }));
-}
-
-/** Merges new tags into existing ones, overriding by key. */
-function mergeTags(existing: TagsObj[], incoming: TagsObj[]): TagsObj[] {
-  const byKey = new Map(existing.map((tag) => [tag.key, tag.value]));
-  for (const tag of incoming) {
-    byKey.set(tag.key, tag.value);
-  }
-  return [...byKey].map(([key, value]) => ({ key, value }));
 }
 
 /**
@@ -124,12 +112,12 @@ function assertFlagsFitDevice(id: string, info: DeviceInfo | undefined, options:
 
 /**
  * @description Reads the device only when a flag needs it: --mutable-regex
- * and --chunk-retention to check the type, and --merge-tags to keep the
- * existing tags. One read serves all three.
+ * and --chunk-retention to check the type, and --merge-tags or --append-tags
+ * to build on the existing tags. One read serves them all.
  */
 async function readDeviceIfNeeded(resources: Resources, id: string, options: IOptions): Promise<DeviceInfo | undefined> {
   const needsType = options.mutableRegex !== undefined || options.chunkRetention !== undefined;
-  const needsInfo = needsType || (Boolean(options.tagkey?.length) && options.mergeTags);
+  const needsInfo = needsType || readsStoredTags(options);
   if (!needsInfo) {
     return undefined;
   }
@@ -141,6 +129,7 @@ async function readDeviceIfNeeded(resources: Resources, id: string, options: IOp
 }
 
 async function deviceEdit(idArg: string | undefined, options: IOptions) {
+  assertTagMode(options);
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", Boolean(options.json));
@@ -192,8 +181,8 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
 
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
-    if (options.mergeTags) {
-      patch.tags = mergeTags(info?.tags ?? [], incoming);
+    if (readsStoredTags(options)) {
+      patch.tags = combineTags(info?.tags ?? [], incoming, options);
     } else {
       patch.tags = incoming;
     }
@@ -206,4 +195,4 @@ async function deviceEdit(idArg: string | undefined, options: IOptions) {
   await applyDeviceEdit(resources, id, patch, { json: options.json });
 }
 
-export { deviceEdit, applyDeviceEdit, mergeTags, buildTagPairs };
+export { deviceEdit, applyDeviceEdit };
