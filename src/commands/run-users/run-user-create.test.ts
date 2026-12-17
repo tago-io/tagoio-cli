@@ -275,11 +275,13 @@ describe("runUserCreate", () => {
     });
   });
 
-  test("--silent fails before any API call, since the password can only be typed", async () => {
+  test("--silent without --generate-password fails before any API call and points to the flag", async () => {
     const { runUserCreate } = await import("./run-user-create.js");
-    await expect(runUserCreate("new@tago.io", { name: "New User", silent: true, tagkey: [], tagvalue: [] } as never)).rejects.toThrow(/missing_input/);
+    await expect(runUserCreate("new@tago.io", { name: "New User", silent: true, tagkey: [], tagvalue: [] } as never)).rejects.toThrow(
+      /missing_input: A typed password needs a prompt, so --silent also needs --generate-password/,
+    );
 
-    expect(resourcesInstance.run.userCreate).not.toHaveBeenCalled();
+    expect(getEnvironmentConfigMock).not.toHaveBeenCalled();
   });
 
   test("a mismatched password confirmation aborts with no API call", async () => {
@@ -345,5 +347,94 @@ describe("runUserCreate", () => {
 
     const { runUserCreate } = await import("./run-user-create.js");
     await expect(runUserCreate("new@tago.io", { name: "New User", json: true, tagkey: [], tagvalue: [] } as never)).rejects.toThrow(/^json:create_failed:/);
+  });
+
+  describe("--generate-password and --send-email", () => {
+    const sent = () => resourcesInstance.run.userCreate.mock.calls[0][0];
+
+    test("--generate-password asks the API for a password, sends none and never prompts, even with --silent", async () => {
+      const { runUserCreate } = await import("./run-user-create.js");
+      await runUserCreate("new@tago.io", { name: "New User", generatePassword: true, silent: true, tagkey: [], tagvalue: [] } as never);
+
+      expect(sent()).toMatchObject({ generate_password: true });
+      expect(sent()).not.toHaveProperty("password");
+      expect(sent()).not.toHaveProperty("send_email");
+    });
+
+    test("--send-email without a key sends the welcome template", async () => {
+      const { runUserCreate } = await import("./run-user-create.js");
+      await runUserCreate("new@tago.io", { name: "New User", generatePassword: true, sendEmail: true, tagkey: [], tagvalue: [] } as never);
+
+      expect(sent()).toMatchObject({ generate_password: true, send_email: true });
+    });
+
+    test("--email-template sends the template key", async () => {
+      resourcesInstance.run.info.mockResolvedValue({ email_templates: { user_registration: { subject: "Hi" } } });
+      const { runUserCreate } = await import("./run-user-create.js");
+      await runUserCreate("new@tago.io", {
+        name: "New User",
+        generatePassword: true,
+        sendEmail: true,
+        emailTemplate: "user_registration",
+        tagkey: [],
+        tagvalue: [],
+      } as never);
+
+      expect(sent()).toMatchObject({ send_email: "user_registration" });
+    });
+
+    test("an unknown --email-template fails before the create, listing the templates", async () => {
+      resourcesInstance.run.info.mockResolvedValue({ email_templates: { user_registration: { subject: "Hi" } } });
+      const { runUserCreate } = await import("./run-user-create.js");
+      await expect(
+        runUserCreate("new@tago.io", {
+          name: "New User",
+          generatePassword: true,
+          sendEmail: true,
+          emailTemplate: "user_registraton",
+          json: true,
+          tagkey: [],
+          tagvalue: [],
+        } as never),
+      ).rejects.toThrow(/not_found.*user_registraton.*user_registration/);
+
+      expect(resourcesInstance.run.userCreate).not.toHaveBeenCalled();
+    });
+
+    test("--email-template without --send-email fails before any API call", async () => {
+      const { runUserCreate } = await import("./run-user-create.js");
+      await expect(
+        runUserCreate("new@tago.io", { name: "New User", emailTemplate: "user_registration", json: true, tagkey: [], tagvalue: [] } as never),
+      ).rejects.toThrow(/^json:conflicting_flags:--email-template only works with --send-email/);
+
+      expect(getEnvironmentConfigMock).not.toHaveBeenCalled();
+    });
+
+    test("without --send-email, warns on stderr that nobody knows the password, in --json too", async () => {
+      const { infoMSG } = await import("../../lib/messages.js");
+      vi.mocked(infoMSG).mockClear();
+      const { runUserCreate } = await import("./run-user-create.js");
+      await runUserCreate("new@tago.io", { name: "New User", generatePassword: true, json: true, tagkey: [], tagvalue: [] } as never);
+
+      expect(infoMSG).toHaveBeenCalledWith(expect.stringMatching(/nobody knows it/));
+    });
+
+    test("--send-email also works with a typed password", async () => {
+      prompts.inject([SENTINEL, SENTINEL]);
+      const { runUserCreate } = await import("./run-user-create.js");
+      await runUserCreate("new@tago.io", { name: "New User", sendEmail: true, tagkey: [], tagvalue: [] } as never);
+
+      expect(sent()).toMatchObject({ password: SENTINEL, send_email: true });
+      expect(sent()).not.toHaveProperty("generate_password");
+    });
+
+    test("--send-email with --inactive fails before any API call", async () => {
+      const { runUserCreate } = await import("./run-user-create.js");
+      await expect(
+        runUserCreate("new@tago.io", { name: "New User", sendEmail: true, inactive: true, json: true, tagkey: [], tagvalue: [] } as never),
+      ).rejects.toThrow(/^json:conflicting_flags:--send-email cannot be used with --inactive/);
+
+      expect(getEnvironmentConfigMock).not.toHaveBeenCalled();
+    });
   });
 });

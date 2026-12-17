@@ -165,16 +165,18 @@ Example:
     .option("--endpoint-access <access>", "who can call the Endpoint: token or public")
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
-    .option("--merge-tags", "merge given tags into existing ones (default: replace the tag set)")
+    .option("--merge-tags", "keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)")
+    .option("--append-tags", "keep existing tags; a key passed is added again with the new value (repeated keys allowed)")
     .option("--silent", "do not prompt (requires the analysis ID)")
     .option("--json", "return result as json")
     .action(analysisEdit)
     .addHelpText(
       "after",
       `
-    Tags and variables REPLACE the existing set by default. Pass --merge-tags to
-    keep the tags you do not name; there is no equivalent for variables, so
-    pass every one you want to keep.
+    Tags and variables REPLACE the existing set by default. To keep the tags
+    you do not name, pass --merge-tags (a key passed keeps only the new value) or
+    --append-tags (a key passed is added again, so repeated keys are allowed).
+    There is no equivalent for variables, so pass every one you want to keep.
 
     --runtime works by re-uploading the analysis' existing script under the new
     language, because that upload is what actually sets the runtime — a plain

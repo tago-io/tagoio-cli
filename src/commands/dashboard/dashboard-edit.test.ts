@@ -65,6 +65,24 @@ describe("dashboardEdit", () => {
     ]);
   });
 
+  test("--append-tags adds a second value to a key that already has one", async () => {
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+    await dashboardEdit("d1", { appendTags: true, tagkey: ["team"], tagvalue: ["dev"] });
+
+    expect(resourcesInstance.dashboards.edit.mock.calls[0][1].tags).toEqual([
+      { key: "team", value: "ops" },
+      { key: "team", value: "dev" },
+    ]);
+  });
+
+  test("--merge-tags with --append-tags fails before any call", async () => {
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+    await expect(dashboardEdit("d1", { mergeTags: true, appendTags: true, tagkey: ["x"], tagvalue: ["1"], json: true })).rejects.toThrow(/conflicting_flags/);
+
+    expect(resourcesInstance.dashboards.info).not.toHaveBeenCalled();
+    expect(resourcesInstance.dashboards.edit).not.toHaveBeenCalled();
+  });
+
   /** Probed: the PUT replaces theme as a whole, so the other theme keys must go back too. */
   test("--header-autohide sends the stored theme back with only header_autohide changed", async () => {
     resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", theme: { header_autohide: false, tabs_bar: "custom" } });
@@ -153,6 +171,29 @@ describe("dashboardEdit", () => {
     await dashboardEdit("d1", { blueprintDevices: '[{"id":"s1","name":"customer"}]' });
 
     expect(resourcesInstance.dashboards.edit).toHaveBeenCalledWith("d1", { blueprint_devices: [{ id: "s1", name: "customer" }] });
+  });
+
+  test("--blueprint-device-behavior on a Blueprint dashboard sends only that field", async () => {
+    resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", type: "blueprint" });
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+    await dashboardEdit("d1", { blueprintDeviceBehavior: "always" });
+
+    expect(resourcesInstance.dashboards.edit).toHaveBeenCalledWith("d1", { blueprint_device_behavior: "always" });
+  });
+
+  test("--blueprint-device-behavior on a Normal dashboard fails before the edit", async () => {
+    resourcesInstance.dashboards.info.mockResolvedValue({ id: "d1", type: "dashboard" });
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+
+    await expect(dashboardEdit("d1", { blueprintDeviceBehavior: "more_than_one" })).rejects.toThrow(/not_blueprint/);
+    expect(resourcesInstance.dashboards.edit).not.toHaveBeenCalled();
+  });
+
+  test("an unknown --blueprint-device-behavior fails before any call", async () => {
+    const { dashboardEdit } = await import("./dashboard-edit.js");
+
+    await expect(dashboardEdit("d1", { blueprintDeviceBehavior: "never", json: true })).rejects.toThrow(/invalid_value/);
+    expect(resourcesInstance.dashboards.info).not.toHaveBeenCalled();
   });
 
   test("an API rejection keeps the API's own message", async () => {

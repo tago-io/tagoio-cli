@@ -2,8 +2,8 @@ import { type AccessInfo, Resources } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
+import { assertTagMode, buildTagPairs, combineTags, readsStoredTags } from "../../lib/tag-pairs.js";
 import { pickAccessIDFromTagoIO } from "../../prompt/pick-access-id-from-tagoio.js";
-import { buildTagPairs, mergeTags } from "../devices/device-edit.js";
 import { type AccessTarget, resolvePermissions, resolveTargets } from "./access-policy-payload.js";
 
 /**
@@ -25,6 +25,7 @@ interface IOptions {
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
+  appendTags?: boolean;
   silent?: boolean;
   json?: boolean;
 }
@@ -37,6 +38,7 @@ function failWith(message: string, code: string, useJSON?: boolean): never {
 }
 
 async function accessManagementEdit(idArg: string | undefined, options: IOptions) {
+  assertTagMode(options);
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", options.json);
@@ -83,11 +85,11 @@ async function accessManagementEdit(idArg: string | undefined, options: IOptions
 
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
-    if (options.mergeTags) {
-      // Only the merge path reads first — a replace must not pay for a lookup it
+    if (readsStoredTags(options)) {
+      // Only merge and append read first — a replace must not pay for a lookup it
       // does not use.
       const info = await resources.accessManagement.info(id);
-      patch.tags = mergeTags(info?.tags ?? [], incoming);
+      patch.tags = combineTags(info?.tags ?? [], incoming, options);
     } else {
       patch.tags = incoming;
     }

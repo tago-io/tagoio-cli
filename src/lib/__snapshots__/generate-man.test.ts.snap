@@ -317,7 +317,10 @@ tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 tag value to set (default: [])
 .TP
 \\fB\\-\\-merge\\-tags\\fR
-merge given tags into existing ones (default: replace the tag set)
+keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)
+.TP
+\\fB\\-\\-append\\-tags\\fR
+keep existing tags; a key passed is added again with the new value (repeated keys allowed)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the analysis ID)
@@ -326,9 +329,10 @@ do not prompt (requires the analysis ID)
 return result as json
 .PP
 .nf
-    Tags and variables REPLACE the existing set by default. Pass \\-\\-merge\\-tags to
-    keep the tags you do not name; there is no equivalent for variables, so
-    pass every one you want to keep.
+    Tags and variables REPLACE the existing set by default. To keep the tags
+    you do not name, pass \\-\\-merge\\-tags (a key passed keeps only the new value) or
+    \\-\\-append\\-tags (a key passed is added again, so repeated keys are allowed).
+    There is no equivalent for variables, so pass every one you want to keep.
 
     \\-\\-runtime works by re\\-uploading the analysis' existing script under the new
     language, because that upload is what actually sets the runtime — a plain
@@ -760,7 +764,10 @@ tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 tag value to set (default: [])
 .TP
 \\fB\\-\\-merge\\-tags\\fR
-merge given tags into existing ones (default: replace the tag set)
+keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)
+.TP
+\\fB\\-\\-append\\-tags\\fR
+keep existing tags; a key passed is added again with the new value (repeated keys allowed)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the policy ID)
@@ -773,8 +780,9 @@ return result as json
     them, since half a permission set is not a meaningful thing to have. Pass
     every permission you want the policy to keep.
 
-    Tags replace by default too, but \\-\\-merge\\-tags keeps the ones you do not
-    name.
+    Tags replace by default too. \\-\\-merge\\-tags and \\-\\-append\\-tags keep the ones
+    you do not name: with \\-\\-merge\\-tags a key passed keeps only the new value, and
+    with \\-\\-append\\-tags it is added again, so repeated keys are allowed.
 
     \\-\\-deactivate is the reversible way to stop a policy granting anything.
     Prefer it over deleting when you might want the policy back.
@@ -992,7 +1000,10 @@ tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 tag value to set (default: [])
 .TP
 \\fB\\-\\-merge\\-tags\\fR
-merge given tags into existing ones (default: replace the tag set)
+keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)
+.TP
+\\fB\\-\\-append\\-tags\\fR
+keep existing tags; a key passed is added again with the new value (repeated keys allowed)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the query ID)
@@ -1281,7 +1292,10 @@ tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 tag value to set (default: [])
 .TP
 \\fB\\-\\-merge\\-tags\\fR
-merge given tags into existing ones (default: replace the tag set)
+keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)
+.TP
+\\fB\\-\\-append\\-tags\\fR
+keep existing tags; a key passed is added again with the new value (repeated keys allowed)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the device ID)
@@ -2017,6 +2031,9 @@ Blueprint slots as a JSON array (needs \\-\\-blueprint)
 \\fB\\-\\-blueprint\\-devices\\-file\\fR \\fI<path>\\fR
 read the Blueprint slots from a JSON file instead
 .TP
+\\fB\\-\\-blueprint\\-device\\-behavior\\fR \\fI<always|more_than_one>\\fR
+when each device selector shows (needs \\-\\-blueprint)
+.TP
 \\fB\\-\\-tab\\fR \\fI<key=Label>\\fR
 tab to create (repeatable) (default: [])
 .TP
@@ -2068,10 +2085,16 @@ return result as json
     (not its ID), and only options whose "tag_key" tag holds the ID picked
     there are offered.
 
+    \\-\\-blueprint\\-device\\-behavior is the Admin's "Show each device selector":
+    "always" (the default) shows every selector; "more_than_one" hides a
+    selector with one option or none, and the whole bar when every selector
+    is hidden.
+
 Example:
     $ tagoio dashboard\\-create "Fleet Overview" \\-\\-tab main=Overview \\-\\-tab alerts=Alerts
     $ tagoio db\\-crt "Customer" \\-\\-blueprint \\\\
-        \\-\\-blueprint\\-devices '[{"name":"customer","type":"device","conditions":[{"key":"device_type","value":"customer"}]}]'
+        \\-\\-blueprint\\-devices '[{"name":"customer","type":"device","conditions":[{"key":"device_type","value":"customer"}]}]' \\\\
+        \\-\\-blueprint\\-device\\-behavior more_than_one
 .fi
 .SS dashboard\\-edit [ID]
 edit a dashboard: rename it, replace its tabs or Blueprint slots, show or hide it, or change its tags.
@@ -2096,6 +2119,9 @@ replace the Blueprint slots with a JSON array (Blueprint dashboards only)
 .TP
 \\fB\\-\\-blueprint\\-devices\\-file\\fR \\fI<path>\\fR
 read the Blueprint slots from a JSON file instead
+.TP
+\\fB\\-\\-blueprint\\-device\\-behavior\\fR \\fI<always|more_than_one>\\fR
+when each device selector shows (Blueprint dashboards only)
 .TP
 \\fB\\-\\-visible\\fR
 show the dashboard in the sidebar
@@ -2125,7 +2151,10 @@ tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 tag value to set (default: [])
 .TP
 \\fB\\-\\-merge\\-tags\\fR
-merge given tags into existing ones (default: replace the tag set)
+keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)
+.TP
+\\fB\\-\\-append\\-tags\\fR
+keep existing tags; a key passed is added again with the new value (repeated keys allowed)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the dashboard ID)
@@ -2142,6 +2171,9 @@ return result as json
     A tab's "conditions" limit who sees it in TagoRUN; see 'dashboard\\-create \\-\\-help'.
     To change one tab and keep the rest, use 'dashboard\\-tab'.
 
+    \\-\\-blueprint\\-device\\-behavior is the Admin's "Show each device selector";
+    see 'dashboard\\-create \\-\\-help'.
+
     \\-\\-header\\-autohide is the Admin's Auto\\-hide title bar. It applies to
     everyone who opens the dashboard, in the Admin and in TagoRUN; the TagoRUN
     mobile app keeps showing the title bar.
@@ -2156,6 +2188,7 @@ Example:
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-tabs '[{"key":"app","value":"App","type":"single_widget"}]'
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-tabs\\-file tabs.json
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-blueprint\\-devices\\-file slots.json
+    $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-blueprint\\-device\\-behavior always
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-header\\-autohide
     $ tagoio db\\-ed 62151835435d540010b768c4 \\-\\-background "#F5F7F8"
 .fi
@@ -3356,7 +3389,10 @@ tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 tag value to set (default: [])
 .TP
 \\fB\\-\\-merge\\-tags\\fR
-merge given tags into existing ones (default: replace the tag set)
+keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)
+.TP
+\\fB\\-\\-append\\-tags\\fR
+keep existing tags; a key passed is added again with the new value (repeated keys allowed)
 .TP
 \\fB\\-\\-trigger\\-json\\fR \\fI<json>\\fR
 replace the whole trigger array
@@ -3736,7 +3772,10 @@ tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 tag value to set (default: [])
 .TP
 \\fB\\-\\-merge\\-tags\\fR
-merge given tags into existing ones (default: replace the tag set)
+keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)
+.TP
+\\fB\\-\\-append\\-tags\\fR
+keep existing tags; a key passed is added again with the new value (repeated keys allowed)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the secret ID; cannot be used with \\-\\-rotate)
@@ -3894,7 +3933,7 @@ Example:
     $ TOKEN=$(tagoio run\\-user\\-login 62151835435d540010b768c4 \\-\\-show\\-token)
 .fi
 .SS run\\-user\\-create [email]
-create a new TagoRUN user, typing the password at a masked prompt.
+create a new TagoRUN user, typing the password at a masked prompt or generating it.
 .TP
 \\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
 environment from config.js
@@ -3923,8 +3962,17 @@ tag value to set (default: [])
 \\fB\\-\\-inactive\\fR
 create the user deactivated
 .TP
+\\fB\\-\\-generate\\-password\\fR
+let TagoIO create the password instead of prompting; the user sets a new one at first sign\\-in
+.TP
+\\fB\\-\\-send\\-email\\fR
+send the user the welcome email
+.TP
+\\fB\\-\\-email\\-template\\fR \\fI<key>\\fR
+send this email template instead of the welcome email (needs \\-\\-send\\-email)
+.TP
 \\fB\\-\\-silent\\fR
-refused here — the password can only be typed at the prompt
+do not prompt; needs \\-\\-generate\\-password, the email and \\-\\-name
 .TP
 \\fB\\-\\-json\\fR
 return result as json
@@ -3934,7 +3982,16 @@ return result as json
     flag carries it: a password passed as an argument would be written to shell
     history, visible to anyone running ps, and captured by CI logs.
 
-    That means this command needs a terminal — it cannot run with \\-\\-silent.
+    \\-\\-generate\\-password skips the prompt, so the command also runs with
+    \\-\\-silent or without a terminal. TagoIO creates the password, the CLI never
+    sees it, and TagoRUN asks the user for a new one at their first sign\\-in.
+    Add \\-\\-send\\-email so the user gets the email; without it nobody is told the
+    password, though 'run\\-user\\-login' still opens a session as the user.
+
+    \\-\\-email\\-template sends another template in place of the welcome email; it
+    must exist in the Run (see 'run\\-email\\-template\\-list'), since the API would
+    send the welcome email for an unknown key. The API emails only an active
+    user, so \\-\\-send\\-email cannot be used with \\-\\-inactive.
 
     Note that \\-k / \\-v set a tag, not the password.
 
@@ -3950,6 +4007,8 @@ return result as json
 Example:
     $ tagoio run\\-user\\-create operator@acme.com \\-\\-name "Ada Lovelace"
     $ tagoio run\\-user\\-create ops@acme.com \\-\\-name Ops \\-k access \\-v admin
+    $ tagoio run\\-user\\-create ada@acme.com \\-\\-name Ada \\-\\-generate\\-password \\-\\-send\\-email
+    $ tagoio run\\-user\\-create bot@acme.com \\-\\-name Bot \\-\\-generate\\-password \\-\\-send\\-email \\-\\-email\\-template user_registration \\-\\-silent
 .fi
 .SS run\\-user\\-edit [ID]
 edit a TagoRUN user, reset their password or change their tags.
@@ -3988,7 +4047,10 @@ tag key to set (pairs with \\-\\-tagvalue by index) (default: [])
 tag value to set (default: [])
 .TP
 \\fB\\-\\-merge\\-tags\\fR
-merge given tags into existing ones (default: replace the tag set)
+keep existing tags; a key passed keeps only the new value, even if it was stored more than once (repeated keys are not added)
+.TP
+\\fB\\-\\-append\\-tags\\fR
+keep existing tags; a key passed is added again with the new value (repeated keys allowed)
 .TP
 \\fB\\-\\-silent\\fR
 do not prompt (requires the run user ID; cannot be used with \\-\\-reset\\-password)
@@ -3998,7 +4060,11 @@ return result as json
 .PP
 .nf
     Tags REPLACE the existing set by default. Run users often carry tags that
-    grant portal access, so pass \\-\\-merge\\-tags to keep the ones you do not name.
+    grant portal access, so pass \\-\\-merge\\-tags or \\-\\-append\\-tags to keep the ones
+    you do not name. \\-\\-merge\\-tags leaves a key passed with only the new value,
+    even if it was stored more than once: \\-k organization_id \\-\\-merge\\-tags on a
+    user with two organization_id tags keeps one. To add an organization, use
+    \\-\\-append\\-tags, which adds the key again with the new value.
 
     \\-\\-reset\\-password prompts for the new password with the input masked, so it
     needs a terminal. Every other edit works under \\-\\-silent.
@@ -4012,6 +4078,7 @@ Example:
     $ tagoio run\\-user\\-edit 62151835435d540010b768c4 \\-\\-reset\\-password
     $ tagoio run\\-user\\-edit 62151835435d540010b768c4 \\-\\-deactivate
     $ tagoio run\\-user\\-edit 62151835435d540010b768c4 \\-k env \\-v staging \\-\\-merge\\-tags
+    $ tagoio run\\-user\\-edit 62151835435d540010b768c4 \\-k organization_id \\-v 6420a1b2c3d4e5f601234567 \\-\\-append\\-tags
 .fi
 .SS run\\-user\\-delete [ID]
 permanently delete a TagoRUN user.
@@ -4188,6 +4255,12 @@ return result as json
     a URL in value. platform_visibility, when set, is all, desktop or mobile.
     Conditions are { "tag_key": "...", "tag_value": "..." } pairs.
 
+    width, when set, is third, half, two_thirds or full: the part of a Grid
+    row the button takes. A row holds one full width, and a button that does
+    not fit starts the next row. Once any button has a width, a button without
+    one counts as a third and isInNewLine is ignored; with no width anywhere,
+    isInNewLine starts a new row and rows hold up to three buttons.
+
     Buttons without an id get a new one. Other fields are saved as given.
 
     Only buttons the file adds or changes are checked. A button left exactly as
@@ -4226,8 +4299,8 @@ color of the tile behind the icon, e.g. #B58282
 \\fB\\-\\-platform\\fR \\fI<platform>\\fR
 all, desktop or mobile (default: all)
 .TP
-\\fB\\-\\-new\\-line\\fR
-start a new line of buttons with this one (Grid layout only)
+\\fB\\-\\-width\\fR \\fI<width>\\fR
+part of a Grid row the button takes: third, half, two_thirds or full (default: full)
 .TP
 \\fB\\-\\-starts\\-hidden\\fR
 keep the button under the expand arrow until the user pins it
@@ -4251,6 +4324,13 @@ return result as json
     The wifi type needs Enable setup Wi\\-Fi device turned on, in the Setup
     Wi\\-Fi Device tab under Connection Settings.
 
+    \\-\\-width sizes the tile in the Grid layout. A row holds one full width:
+    three thirds, two halves, or a third and two thirds. A button that does
+    not fit starts the next row, and a stored button without a width counts
+    as a third. The default is full, one button per row; the Admin gives a
+    new button a third. Every button this command adds has a width, so rows
+    break by width, not by isInNewLine.
+
     \\-\\-starts\\-hidden only has an effect when users can hide buttons; turn that
     on with run\\-sidebar\\-layout \\-\\-allow\\-hide.
 
@@ -4259,6 +4339,7 @@ Example:
     $ tagoio run\\-sidebar\\-add \\-\\-text Docs \\-\\-type external \\-\\-value https://docs.tago.io \\-\\-position 1
     $ tagoio run\\-sidebar\\-add \\-\\-text Admin \\-\\-type dashboard \\-\\-value 6ae33b8810a1f8000c7eee2c \\-k access \\-v admin
     $ tagoio run\\-sidebar\\-add \\-\\-text Setup \\-\\-type wifi \\-\\-icon wifi \\-\\-background "#B58282" \\-\\-starts\\-hidden
+    $ tagoio run\\-sidebar\\-add \\-\\-text Alerts \\-\\-type dashboard \\-\\-value 6ae33b8710a1f8000c7eedb8 \\-\\-width half
 .fi
 .SS run\\-sidebar\\-layout [layout]
 show or change the TagoRUN sidebar layout: Grid or List, and whether users can hide buttons.
@@ -4277,8 +4358,9 @@ return result as json
 .PP
 .nf
     Without arguments it shows the current layout. Grid shows tiles with the
-    label under the icon, up to three per row; List shows rows with the label
-    beside the icon. The layout applies to the whole sidebar.
+    label under the icon, sized by each button's width (see
+    'run\\-sidebar\\-add \\-\\-help'); List shows rows with the label beside the icon.
+    The layout applies to the whole sidebar.
 
 Example:
     $ tagoio run\\-sidebar\\-layout

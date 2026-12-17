@@ -58,7 +58,7 @@ describe("runSidebarAdd", () => {
     await expect(runSidebarAdd({ text: "Home" })).rejects.toThrow(/missing_input: .*--type/);
   });
 
-  test("appends a button with the Admin's defaults and a new id", async () => {
+  test("appends a button with the Admin's defaults, a new id and full width (the Admin uses third)", async () => {
     const { runSidebarAdd } = await import("./run-sidebar-add.js");
     await runSidebarAdd({ text: "Sensors", type: "dashboard", value: DASHBOARD_ID });
 
@@ -69,7 +69,7 @@ describe("runSidebarAdd", () => {
       text: "Sensors",
       type: "dashboard",
       value: DASHBOARD_ID,
-      width: "third",
+      width: "full",
       isInNewLine: false,
       platform_visibility: "all",
     });
@@ -105,7 +105,17 @@ describe("runSidebarAdd", () => {
     await expect(runSidebarAdd({ text: "x", type: "wifi", platform: "tablet" })).rejects.toThrow(
       /invalid_button: --platform "tablet" is not one of: all, desktop, mobile/,
     );
+    await expect(runSidebarAdd({ text: "x", type: "wifi", width: "quarter" })).rejects.toThrow(
+      /invalid_button: --width "quarter" is not one of: third, half, two_thirds, full/,
+    );
     expect(resourcesInstance.run.info).not.toHaveBeenCalled();
+  });
+
+  test.each(["third", "half", "two_thirds", "full"])("--width %s is saved as given", async (width) => {
+    const { runSidebarAdd } = await import("./run-sidebar-add.js");
+    await runSidebarAdd({ text: "Alerts", type: "wifi", width });
+
+    expect(savedButtons()[2].width).toBe(width);
   });
 
   test("-k/-v pairs become visibility conditions", async () => {
@@ -134,10 +144,9 @@ describe("runSidebarAdd", () => {
       color: "#A6A6A6",
       icon: "https://svg/x.svg",
       platform: "mobile",
-      newLine: true,
     });
 
-    expect(savedButtons()[2]).toMatchObject({ color: "#A6A6A6", iconUrl: "https://svg/x.svg", platform_visibility: "mobile", isInNewLine: true });
+    expect(savedButtons()[2]).toMatchObject({ color: "#A6A6A6", iconUrl: "https://svg/x.svg", platform_visibility: "mobile" });
   });
 
   /** Admin v2026.12.08 stores a set icon as <host>/<name>.svg, the tile color as iconBackground, and starts_hidden. */

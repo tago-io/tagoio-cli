@@ -93,6 +93,16 @@ describe("findButtonProblem", () => {
     expect(findButtonProblem(button({ href: "home", width: "third" }))).toBeUndefined();
   });
 
+  test("width, when present, must be one TagoRUN reads or null", async () => {
+    const { findButtonProblem } = await import("./sidebar-button.js");
+
+    expect(findButtonProblem(button({ width: "quarter" }))).toMatch(/width "quarter" is not one of: third, half, two_thirds, full/);
+    expect(findButtonProblem(button({ width: 2 }))).toMatch(/width 2 is not one of/);
+    for (const width of ["third", "half", "two_thirds", "full", null]) {
+      expect(findButtonProblem(button({ width }))).toBeUndefined();
+    }
+  });
+
   test("starts_hidden, when present, must be true or false", async () => {
     const { findButtonProblem } = await import("./sidebar-button.js");
 

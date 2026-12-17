@@ -2,8 +2,8 @@ import { Resources, type SecretsEdit } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
+import { assertTagMode, buildTagPairs, combineTags, readsStoredTags } from "../../lib/tag-pairs.js";
 import { pickSecretIDFromTagoIO } from "../../prompt/pick-secret-id-from-tagoio.js";
-import { buildTagPairs, mergeTags } from "../devices/device-edit.js";
 import { resolveSecretValue } from "./secret-value.js";
 
 interface IOptions {
@@ -13,6 +13,7 @@ interface IOptions {
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
+  appendTags?: boolean;
   silent?: boolean;
   json?: boolean;
 }
@@ -25,6 +26,7 @@ function failWith(message: string, code: string, useJSON?: boolean): never {
 }
 
 async function secretEdit(idArg: string | undefined, options: IOptions) {
+  assertTagMode(options);
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", options.json);
@@ -55,9 +57,9 @@ async function secretEdit(idArg: string | undefined, options: IOptions) {
 
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
-    if (options.mergeTags) {
+    if (readsStoredTags(options)) {
       const info = await resources.secrets.info(id);
-      patch.tags = mergeTags(info?.tags ?? [], incoming);
+      patch.tags = combineTags(info?.tags ?? [], incoming, options);
     } else {
       patch.tags = incoming;
     }

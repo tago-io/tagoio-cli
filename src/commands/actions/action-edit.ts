@@ -2,8 +2,8 @@ import { type ActionCreateInfo, Resources } from "@tago-io/sdk";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
+import { assertTagMode, buildTagPairs, combineTags, readsStoredTags } from "../../lib/tag-pairs.js";
 import { pickActionIDFromTagoIO } from "../../prompt/pick-action-id-from-tagoio.js";
-import { buildTagPairs, mergeTags } from "../devices/device-edit.js";
 import { parseJSONFlag } from "./action-builders.js";
 
 interface IOptions {
@@ -15,6 +15,7 @@ interface IOptions {
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
+  appendTags?: boolean;
   triggerJson?: string;
   actionJson?: string;
   silent?: boolean;
@@ -52,6 +53,7 @@ async function applyActionEdit(resources: Resources, id: string, patch: Partial<
 }
 
 async function actionEdit(idArg: string | undefined, options: IOptions) {
+  assertTagMode(options);
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", options.json);
@@ -94,9 +96,9 @@ async function actionEdit(idArg: string | undefined, options: IOptions) {
 
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
-    if (options.mergeTags) {
+    if (readsStoredTags(options)) {
       const info = await resources.actions.info(id);
-      patch.tags = mergeTags(info?.tags ?? [], incoming);
+      patch.tags = combineTags(info?.tags ?? [], incoming, options);
     } else {
       patch.tags = incoming;
     }

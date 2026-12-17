@@ -108,6 +108,34 @@ describe("dashboardInfo", () => {
     expect(stdoutSpy).not.toHaveBeenCalled();
   });
 
+  test("a Blueprint without the setting shows its device selectors as always", async () => {
+    const { dashboardInfo } = await import("./dashboard-info.js");
+    await dashboardInfo("d1", {});
+
+    const lines = writeStatusMock.mock.calls.map(([line]) => String(line));
+    expect(lines).toContainEqual(expect.stringMatching(/device_selector\s+always$/));
+  });
+
+  test("more_than_one shows in the human view and --json", async () => {
+    resourcesInstance.dashboards.info.mockResolvedValue({ ...DASHBOARD, blueprint_device_behavior: "more_than_one" });
+    const { dashboardInfo } = await import("./dashboard-info.js");
+    await dashboardInfo("d1", {});
+    await dashboardInfo("d1", { json: true });
+
+    const lines = writeStatusMock.mock.calls.map(([line]) => String(line));
+    expect(lines).toContainEqual(expect.stringMatching(/device_selector\s+only when there's more than one/));
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0])).blueprint_device_behavior).toBe("more_than_one");
+  });
+
+  test("a Normal dashboard has no device selector line", async () => {
+    resourcesInstance.dashboards.info.mockResolvedValue({ ...DASHBOARD, type: "dashboard", blueprint_devices: [] });
+    const { dashboardInfo } = await import("./dashboard-info.js");
+    await dashboardInfo("d1", {});
+
+    const lines = writeStatusMock.mock.calls.map(([line]) => String(line));
+    expect(lines.some((line) => line.includes("device_selector"))).toBe(false);
+  });
+
   test("an unknown id reports not_found", async () => {
     resourcesInstance.dashboards.info.mockRejectedValue(new Error("Dashboard Not Found"));
     const { dashboardInfo } = await import("./dashboard-info.js");

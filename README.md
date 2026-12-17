@@ -204,7 +204,7 @@ List of commands of the CLI
 | ru-ls, run-user-list | get the list of TagoRUN users. |
 | ru-nf, run-user-info [ID] | get information about a TagoRUN user. |
 | ru-lgn, run-user-login [ID] | sign in as a TagoRUN user and open a session for them. |
-| ru-crt, run-user-create [email] | create a new TagoRUN user, typing the password at a masked prompt. |
+| ru-crt, run-user-create [email] | create a new TagoRUN user, typing the password at a masked prompt or generating it. |
 | ru-ed, run-user-edit [ID] | edit a TagoRUN user, reset their password or change their tags. |
 | ru-dlt, run-user-delete [ID] | permanently delete a TagoRUN user. |
 | rn-nf, run-info | show the TagoRUN name, URL, custom domain and images, and whether it is published. |

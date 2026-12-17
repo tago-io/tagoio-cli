@@ -93,6 +93,23 @@ describe("dashboardCreate", () => {
     expect(resourcesInstance.dashboards.create).not.toHaveBeenCalled();
   });
 
+  test("--blueprint-device-behavior goes in the create call", async () => {
+    const { dashboardCreate } = await import("./dashboard-create.js");
+    await dashboardCreate("Customer", { blueprint: true, blueprintDeviceBehavior: "more_than_one" });
+
+    expect(resourcesInstance.dashboards.create.mock.calls[0][0]).toMatchObject({ type: "blueprint", blueprint_device_behavior: "more_than_one" });
+  });
+
+  test.each([
+    ["without --blueprint", { blueprintDeviceBehavior: "always" }, /conflicting_flags/],
+    ["with an unknown value", { blueprint: true, blueprintDeviceBehavior: "never" }, /invalid_value/],
+  ])("--blueprint-device-behavior %s fails before any call", async (_label, options, error) => {
+    const { dashboardCreate } = await import("./dashboard-create.js");
+
+    await expect(dashboardCreate("Fleet", options)).rejects.toThrow(error);
+    expect(resourcesInstance.dashboards.create).not.toHaveBeenCalled();
+  });
+
   test("--json reports the new id and type", async () => {
     const { dashboardCreate } = await import("./dashboard-create.js");
     await dashboardCreate("Customer", { blueprint: true, json: true });

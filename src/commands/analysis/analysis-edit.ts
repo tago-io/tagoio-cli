@@ -3,8 +3,8 @@ import { gunzipSync } from "node:zlib";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
+import { assertTagMode, buildTagPairs, combineTags, readsStoredTags } from "../../lib/tag-pairs.js";
 import { pickAnalysisFromTagoIO } from "../../prompt/pick-analysis-from-tagoio.js";
-import { buildTagPairs, mergeTags } from "../devices/device-edit.js";
 import { assertRunOn } from "./analysis-list.js";
 import { RUNTIMES } from "./analysis-create.js";
 import { type AnalysisEndpoint, type EndpointOptions, parseAnalysisEndpoint } from "./analysis-endpoint.js";
@@ -41,6 +41,7 @@ interface IOptions extends EndpointOptions {
   tagkey?: string[];
   tagvalue?: string[];
   mergeTags?: boolean;
+  appendTags?: boolean;
   silent?: boolean;
   json?: boolean;
 }
@@ -136,6 +137,7 @@ function failWith(message: string, code: string, useJSON?: boolean): never {
 }
 
 async function analysisEdit(idArg: string | undefined, options: IOptions) {
+  assertTagMode(options);
   const config = getEnvironmentConfig(options.environment);
   if (!config || !config.profileToken) {
     failWith("Environment not found", "env_not_found", options.json);
@@ -210,14 +212,14 @@ async function analysisEdit(idArg: string | undefined, options: IOptions) {
 
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
-    if (options.mergeTags) {
-      // Only the merge path reads first — a replace must not pay for a lookup it
+    if (readsStoredTags(options)) {
+      // Only merge and append read first — a replace must not pay for a lookup it
       // does not use.
       const info = await resources.analysis.info(id as string).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         failWith(`Analysis with id ${id} not found: ${message}`, "not_found", options.json);
       });
-      patch.tags = mergeTags(info?.tags ?? [], incoming);
+      patch.tags = combineTags(info?.tags ?? [], incoming, options);
     } else {
       patch.tags = incoming;
     }
