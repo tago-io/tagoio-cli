@@ -115,7 +115,7 @@ Example:
   program
     .command("run-user-create")
     .alias("ru-crt")
-    .description("create a new TagoRUN user, typing the password at a masked prompt.")
+    .description("create a new TagoRUN user, typing the password at a masked prompt or generating it.")
     .argument("[email]", "email of the run user, which is their login identity")
     .option("--env, --environment [environment]", "environment from config.js")
     .option("--name <name>", "display name")
@@ -126,10 +126,10 @@ Example:
     .option("-k, --tagkey [key]", "tag key to set (pairs with --tagvalue by index)", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to set", cmdRepeatableValue, [])
     .option("--inactive", "create the user deactivated")
-    // Declared even though it is always refused: without it commander reports
-    // "unknown option", hiding the message that explains why the password has
-    // to be typed.
-    .option("--silent", "refused here — the password can only be typed at the prompt")
+    .option("--generate-password", "let TagoIO create the password instead of prompting; the user sets a new one at first sign-in")
+    .option("--send-email", "send the user the welcome email")
+    .option("--email-template <key>", "send this email template instead of the welcome email (needs --send-email)")
+    .option("--silent", "do not prompt; needs --generate-password, the email and --name")
     .option("--json", "return result as json")
     .action(runUserCreate)
     .addHelpText(
@@ -139,7 +139,16 @@ Example:
     flag carries it: a password passed as an argument would be written to shell
     history, visible to anyone running ps, and captured by CI logs.
 
-    That means this command needs a terminal — it cannot run with --silent.
+    --generate-password skips the prompt, so the command also runs with
+    --silent or without a terminal. TagoIO creates the password, the CLI never
+    sees it, and TagoRUN asks the user for a new one at their first sign-in.
+    Add --send-email so the user gets the email; without it nobody is told the
+    password, though 'run-user-login' still opens a session as the user.
+
+    --email-template sends another template in place of the welcome email; it
+    must exist in the Run (see 'run-email-template-list'), since the API would
+    send the welcome email for an unknown key. The API emails only an active
+    user, so --send-email cannot be used with --inactive.
 
     Note that -k / -v set a tag, not the password.
 
@@ -155,6 +164,8 @@ Example:
 Example:
     $ tagoio run-user-create operator@acme.com --name "Ada Lovelace"
     $ tagoio run-user-create ops@acme.com --name Ops -k access -v admin
+    $ tagoio run-user-create ada@acme.com --name Ada --generate-password --send-email
+    $ tagoio run-user-create bot@acme.com --name Bot --generate-password --send-email --email-template user_registration --silent
        `,
     );
 
