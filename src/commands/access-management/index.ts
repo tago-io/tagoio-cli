@@ -111,6 +111,9 @@ Example:
     Action and resource names are not checked here. The API's own rejection
     lists every valid value, which stays correct as the platform adds more.
 
+    For a Run user target, get_data has no effect: access on a device already
+    lets the Run user read its data. The API saves it anyway, so the CLI warns.
+
     permissions: [{"effect":"allow","action":["access"],"resource":["device"]}]
     targets:     [["analysis","id","<analysis-id>"]]
 

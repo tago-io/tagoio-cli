@@ -1,5 +1,6 @@
+import { isPlainObject } from "../../lib/is-plain-object.js";
 import { readJSONFlagSource } from "../../lib/json-flag-source.js";
-import { errorHandler, errorHandlerJSON } from "../../lib/messages.js";
+import { errorHandler, errorHandlerJSON, infoMSG } from "../../lib/messages.js";
 import { parseJSONFlag } from "../../lib/parse-json-flag.js";
 import { FILTER_KINDS, type FilterKind, normalizeEntitySources, normalizeGroups, type ResourceEntry, type ResourceGroup } from "./widget-resource.js";
 
@@ -98,9 +99,11 @@ function parseData(options: WidgetFlagOptions): unknown[] | undefined {
 }
 
 /**
- * @description Reads `--max-data`, the most records per device the widget's
- * data sources return (`display.max_data`; the Admin writes 1000). Returns
- * `undefined` when absent, so the stored value stays.
+ * @description Reads `--max-data`, the most records per variable the widget's
+ * data sources return. It is stored in `display.max_data` (the Admin writes
+ * 1000) and, since a custom widget reads only each source's `qty`, also set
+ * as that `qty` (see applySourceQty). Returns `undefined` when absent, so the
+ * stored values stay.
  */
 function parseMaxData(options: WidgetFlagOptions): number | undefined {
   if (options.maxData === undefined) {
@@ -263,5 +266,46 @@ function parseEntitySources(options: WidgetFlagOptions): ResourceEntry[] | undef
   return source ? normalizeEntitySources(parseJSONFlag<unknown[]>(source.raw, source.label, "array", options), options.json) : undefined;
 }
 
-export { applyBackground, applyFrameSettings, parseBackground, parseData, parseEntitySources, parseFilters, parseFrameSettings, parseMaxData, parseParams };
+/**
+ * A custom widget reads `qty` on each data source, per variable, and TagoRUN
+ * sends it with the data request; `display.max_data` does not limit it, and a
+ * source without `qty` gets the API's 15 records. `overwrite` also replaces a
+ * `qty` already there: an edit that changes only --max-data rewrites the
+ * stored sources, while sources passed in --data keep their own `qty`.
+ */
+function applySourceQty(data: unknown[], maxData: number, overwrite: boolean): unknown[] {
+  return data.map((source) => (isPlainObject(source) && (overwrite || !hasQty(source)) ? { ...source, qty: maxData } : source));
+}
+
+/** TagoRUN sends `qty` only when it is truthy, so null or 0 also falls back to 15. */
+function hasQty(source: Record<string, unknown>): boolean {
+  return typeof source.qty === "number" && source.qty > 0;
+}
+
+/** On stderr: sources passed without `qty` and no --max-data show only 15 records, with no error anywhere. */
+function warnSourcesWithoutQty(data: unknown[] | undefined, maxData: number | undefined): void {
+  if (!data || maxData) {
+    return;
+  }
+  const missing = data.filter((source) => isPlainObject(source) && !hasQty(source)).length;
+  if (missing > 0) {
+    infoMSG(
+      `TagoRUN shows 15 records per variable for a data source without qty (${missing} of ${data.length} here). Pass --max-data or set qty on each source.`,
+    );
+  }
+}
+
+export {
+  applyBackground,
+  applyFrameSettings,
+  applySourceQty,
+  parseBackground,
+  parseData,
+  parseEntitySources,
+  parseFilters,
+  parseFrameSettings,
+  parseMaxData,
+  parseParams,
+  warnSourcesWithoutQty,
+};
 export type { WidgetFlagOptions, WidgetParameter };

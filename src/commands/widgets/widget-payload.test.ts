@@ -7,6 +7,7 @@ vi.mock("../../lib/messages.js", () => ({
   errorHandlerJSON: (message: string, code?: string) => {
     throw new Error(`json:${code}:${message}`);
   },
+  infoMSG: vi.fn(),
 }));
 
 describe("parseParams", () => {
@@ -99,5 +100,57 @@ describe("parseFilters", () => {
     const { parseFilters } = await import("./widget-payload.js");
 
     expect(() => parseFilters({ deviceFilter: "[]", clearDeviceFilter: true })).toThrow(/--device-filter and --clear-device-filter/);
+  });
+});
+
+describe("applySourceQty", () => {
+  test("fills qty where a source has none and keeps the rest", async () => {
+    const { applySourceQty } = await import("./widget-payload.js");
+
+    expect(applySourceQty([{ origin: "d1" }, { origin: "d2", qty: 20 }, "not a source"], 300, false)).toEqual([
+      { origin: "d1", qty: 300 },
+      { origin: "d2", qty: 20 },
+      "not a source",
+    ]);
+  });
+
+  test("fills a null or zero qty, which TagoRUN does not send", async () => {
+    const { applySourceQty } = await import("./widget-payload.js");
+
+    expect(
+      applySourceQty(
+        [
+          { origin: "d1", qty: null },
+          { origin: "d2", qty: 0 },
+        ],
+        300,
+        false,
+      ),
+    ).toEqual([
+      { origin: "d1", qty: 300 },
+      { origin: "d2", qty: 300 },
+    ]);
+  });
+
+  test("with overwrite, replaces a qty already there", async () => {
+    const { applySourceQty } = await import("./widget-payload.js");
+
+    expect(applySourceQty([{ origin: "d2", qty: 20 }], 300, true)).toEqual([{ origin: "d2", qty: 300 }]);
+  });
+});
+
+describe("warnSourcesWithoutQty", () => {
+  test("warns only for sources without qty and no --max-data", async () => {
+    const { infoMSG } = await import("../../lib/messages.js");
+    const { warnSourcesWithoutQty } = await import("./widget-payload.js");
+    vi.mocked(infoMSG).mockClear();
+
+    warnSourcesWithoutQty([{ origin: "d1", qty: 10 }], undefined);
+    warnSourcesWithoutQty([{ origin: "d1" }], 300);
+    warnSourcesWithoutQty(undefined, undefined);
+    expect(infoMSG).not.toHaveBeenCalled();
+
+    warnSourcesWithoutQty([{ origin: "d1" }, { origin: "d2", qty: null }], undefined);
+    expect(infoMSG).toHaveBeenCalledWith(expect.stringContaining("(2 of 2 here)"));
   });
 });

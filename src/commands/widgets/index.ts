@@ -25,7 +25,7 @@ function withSourceOptions(command: Command): Command {
     .option("--param <KEY=VALUE>", "widget parameter (repeatable; replaces the set)", cmdRepeatableValue, [])
     .option("--data <json>", "data sources (device variables) as a JSON array")
     .option("--data-file <path>", "read the data sources from a JSON file instead")
-    .option("--max-data <number>", "most records per device the data sources return (Admin default: 1000)", handleNumber)
+    .option("--max-data <number>", "most records per variable each data source returns; set as each source's qty (without it: 15)", handleNumber)
     .option("--frame-settings <json>", "frame keys to change: radius, padding, shadow, header_visibility")
     .option("--frame-settings-file <path>", "read the frame settings from a JSON file")
     .option("--background <color>", 'widget background: a hex color, "transparent", or "default" for the dashboard\'s')
@@ -39,6 +39,13 @@ function withSourceOptions(command: Command): Command {
     .option("--entity-source-file <path>", "read the entity data sources from a JSON file")
     .option("--analysis <id>", "analysis to run when the widget sends data");
 }
+
+const DATA_HELP = `
+    --data takes the data sources: [{ "origin": "<device id>", "variables":
+    ["temperature"], "qty": 100 }]. "qty" is how many records the widget gets
+    for each variable; a source without it gets 15. --max-data sets it on
+    every source that has none, and on widget-edit with no --data it rewrites
+    the qty of the stored sources.`;
 
 const FILTER_HELP = `
     Filters follow the Admin's Device, User and Entity Filters sections. Each
@@ -136,6 +143,7 @@ Example:
     --folder, the widget is also added to this environment's widgetList in
     tagoconfig.json and the folder is built and deployed to it.
     'widget-edit --help' describes the --frame-settings keys and --background.
+${DATA_HELP}
 ${FILTER_HELP}
 
 Example:
@@ -180,6 +188,7 @@ Example:
     dashboard show through; for a seamless widget, pair it with
     --frame-settings '{"shadow":{"hide":true},"header_visibility":"show_only_buttons"}'.
     Hex colors take #RGB, #RRGGBB or #RRGGBBAA, where AA is the opacity.
+${DATA_HELP}
 ${FILTER_HELP}
 
 Example:
