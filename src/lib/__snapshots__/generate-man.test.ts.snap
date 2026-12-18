@@ -718,6 +718,9 @@ return result as json
     Action and resource names are not checked here. The API's own rejection
     lists every valid value, which stays correct as the platform adds more.
 
+    For a Run user target, get_data has no effect: access on a device already
+    lets the Run user read its data. The API saves it anyway, so the CLI warns.
+
     permissions: [{"effect":"allow","action":["access"],"resource":["device"]}]
     targets:     [["analysis","id","<analysis\\-id>"]]
 
@@ -1420,6 +1423,12 @@ tag key to filter in (default: [])
 \\fB\\-v\\fR, \\fB\\-\\-tagvalue\\fR \\fI[value]\\fR
 tag value to filter in (default: [])
 .TP
+\\fB\\-\\-amount\\fR \\fI<number>\\fR
+how many devices to fetch (default: 50)
+.TP
+\\fB\\-\\-page\\fR \\fI<number>\\fR
+page of results, starting at 1
+.TP
 \\fB\\-s\\fR, \\fB\\-\\-stringify\\fR
 return list as text
 .TP
@@ -1433,10 +1442,15 @@ return json list
 get object the same as stored
 .PP
 .nf
+    The list comes in pages of \\-\\-amount devices. When a page comes back full,
+    a note on stderr names the next \\-\\-page; keep going until a page has fewer
+    devices than \\-\\-amount.
+
 Example:
     $ tagoio device\\-list
     $ tagoio device\\-list \\-\\-name Device \\-s
-    $ tagoio device\\-list \\-t device_type \\-v sensor
+    $ tagoio device\\-list \\-k device_type \\-v sensor
+    $ tagoio device\\-list \\-k device_type \\-v sensor \\-\\-amount 100 \\-\\-page 2 \\-\\-json
 .fi
 .SS data [ID/Token]
 get data from a device.
@@ -2346,7 +2360,7 @@ data sources (device variables) as a JSON array
 read the data sources from a JSON file instead
 .TP
 \\fB\\-\\-max\\-data\\fR \\fI<number>\\fR
-most records per device the data sources return (Admin default: 1000)
+most records per variable each data source returns; set as each source's qty (without it: 15)
 .TP
 \\fB\\-\\-frame\\-settings\\fR \\fI<json>\\fR
 frame keys to change: radius, padding, shadow, header_visibility
@@ -2411,6 +2425,12 @@ return result as json
     tagoconfig.json and the folder is built and deployed to it.
     'widget\\-edit \\-\\-help' describes the \\-\\-frame\\-settings keys and \\-\\-background.
 
+    \\-\\-data takes the data sources: [{ "origin": "<device id>", "variables":
+    ["temperature"], "qty": 100 }]. "qty" is how many records the widget gets
+    for each variable; a source without it gets 15. \\-\\-max\\-data sets it on
+    every source that has none, and on widget\\-edit with no \\-\\-data it rewrites
+    the qty of the stored sources.
+
     Filters follow the Admin's Device, User and Entity Filters sections. Each
     flag takes a list of groups and replaces that section; sections you do not
     pass stay as they are. A group is:
@@ -2461,7 +2481,7 @@ data sources (device variables) as a JSON array
 read the data sources from a JSON file instead
 .TP
 \\fB\\-\\-max\\-data\\fR \\fI<number>\\fR
-most records per device the data sources return (Admin default: 1000)
+most records per variable each data source returns; set as each source's qty (without it: 15)
 .TP
 \\fB\\-\\-frame\\-settings\\fR \\fI<json>\\fR
 frame keys to change: radius, padding, shadow, header_visibility
@@ -2537,6 +2557,12 @@ return result as json
     dashboard show through; for a seamless widget, pair it with
     \\-\\-frame\\-settings '{"shadow":{"hide":true},"header_visibility":"show_only_buttons"}'.
     Hex colors take #RGB, #RRGGBB or #RRGGBBAA, where AA is the opacity.
+
+    \\-\\-data takes the data sources: [{ "origin": "<device id>", "variables":
+    ["temperature"], "qty": 100 }]. "qty" is how many records the widget gets
+    for each variable; a source without it gets 15. \\-\\-max\\-data sets it on
+    every source that has none, and on widget\\-edit with no \\-\\-data it rewrites
+    the qty of the stored sources.
 
     Filters follow the Admin's Device, User and Entity Filters sections. Each
     flag takes a list of groups and replaces that section; sections you do not
@@ -4128,10 +4154,10 @@ change the TagoRUN name, logos and favicon.
 environment from config.js
 .TP
 \\fB\\-\\-name\\fR \\fI<name>\\fR
-name shown in the sidebar and the browser tab
+name of the TagoRUN application; the top of the sidebar shows \\-\\-logo, not this name
 .TP
 \\fB\\-\\-logo\\fR \\fI<file|url>\\fR
-logo at the top of the sidebar
+image at the top of the sidebar: an image URL or a local image file, not text
 .TP
 \\fB\\-\\-signin\\-logo\\fR \\fI<file|url>\\fR
 logo on the sign\\-in and sign\\-up pages (default: the sidebar logo)
@@ -4143,6 +4169,10 @@ icon in the browser tab
 return result as json
 .PP
 .nf
+    The top of the sidebar always shows an image: the \\-\\-logo, or the TagoRUN
+    logo when none is set. It has no text\\-only mode, so to show a name there,
+    use an image that contains the text.
+
     Each image is a URL or a local .png, .jpg, .jpeg, .svg or .gif file. A file
     is uploaded to the run/ folder in Files under its name plus a short hash of
     its content, and its Files URL is stored. Pass "" to clear an image.
@@ -4342,7 +4372,7 @@ Example:
     $ tagoio run\\-sidebar\\-add \\-\\-text Alerts \\-\\-type dashboard \\-\\-value 6ae33b8710a1f8000c7eedb8 \\-\\-width half
 .fi
 .SS run\\-sidebar\\-layout [layout]
-show or change the TagoRUN sidebar layout: Grid or List, and whether users can hide buttons.
+show or change the TagoRUN sidebar layout: Grid or List, whether users can hide buttons, and the Dashboards list.
 .TP
 \\fB\\-\\-env\\fR, \\fB\\-\\-environment\\fR \\fI[environment]\\fR
 environment from config.js
@@ -4353,6 +4383,15 @@ let users hide buttons marked \\-\\-starts\\-hidden
 \\fB\\-\\-no\\-allow\\-hide\\fR
 users cannot hide buttons; every button stays in view
 .TP
+\\fB\\-\\-dashboard\\-search\\fR
+show the Dashboards list with its search and sort header
+.TP
+\\fB\\-\\-no\\-dashboard\\-search\\fR
+show the Dashboards list without search; it disappears when it has nothing to list
+.TP
+\\fB\\-\\-dashboard\\-label\\fR \\fI<text>\\fR
+title of the Dashboards list; "" goes back to "Dashboards"
+.TP
 \\fB\\-\\-json\\fR
 return result as json
 .PP
@@ -4362,10 +4401,18 @@ return result as json
     'run\\-sidebar\\-add \\-\\-help'); List shows rows with the label beside the icon.
     The layout applies to the whole sidebar.
 
+    Under the buttons, the Dashboards list shows the dashboards the user can
+    open that no sidebar button points to. Without search, the list and its
+    "Dashboards / No dashboards" title disappear when every such dashboard
+    already has a button; with search, they always show. Nothing hides the
+    list while a dashboard is left without a button.
+
 Example:
     $ tagoio run\\-sidebar\\-layout
     $ tagoio run\\-sidebar\\-layout list
     $ tagoio run\\-sidebar\\-layout grid \\-\\-allow\\-hide
+    $ tagoio run\\-sidebar\\-layout \\-\\-no\\-dashboard\\-search
+    $ tagoio run\\-sidebar\\-layout \\-\\-dashboard\\-label "Sites"
 .fi
 .SS run\\-sidebar\\-remove [button]
 remove a button from the TagoRUN sidebar.

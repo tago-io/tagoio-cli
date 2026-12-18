@@ -1,6 +1,6 @@
 import type { Permissions } from "@tago-io/sdk";
 
-import { errorHandler, errorHandlerJSON } from "../../lib/messages.js";
+import { errorHandler, errorHandlerJSON, infoMSG } from "../../lib/messages.js";
 import { readJSONFlagSource } from "../../lib/json-flag-source.js";
 import { parseJSONFlag } from "../../lib/parse-json-flag.js";
 
@@ -100,5 +100,28 @@ function resolveTargets(options: PayloadOptions): AccessTarget[] | undefined {
   return parsed as AccessTarget[];
 }
 
-export { resolvePermissions, resolveTargets };
+function allowsGetData(permission: Permissions): boolean {
+  return permission.effect === "allow" && Array.isArray(permission.action) && (permission.action as string[]).includes("get_data");
+}
+
+function grantsGetData(permissions: Permissions[] | undefined): boolean {
+  return (permissions ?? []).some(allowsGetData);
+}
+
+function targetsRunUsers(targets: AccessTarget[] | undefined): boolean {
+  return (targets ?? []).some((target) => target[0] === "run_user");
+}
+
+/**
+ * On stderr, without blocking: the API saves get_data for a Run user target,
+ * but it changes nothing for them, since access on a device already lets a Run
+ * user read its data. A policy that only adds it looks right and does nothing.
+ */
+function warnGetDataForRunUsers(permissions: Permissions[] | undefined, targets: AccessTarget[] | undefined): void {
+  if (grantsGetData(permissions) && targetsRunUsers(targets)) {
+    infoMSG("get_data has no effect for Run users: access on a device already lets them read its data.");
+  }
+}
+
+export { grantsGetData, resolvePermissions, resolveTargets, targetsRunUsers, warnGetDataForRunUsers };
 export type { AccessTarget, PayloadOptions };

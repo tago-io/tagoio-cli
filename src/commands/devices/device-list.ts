@@ -2,7 +2,7 @@ import { DeviceQuery, Resources, TagsObj } from "@tago-io/sdk";
 import kleur from "kleur";
 
 import { getEnvironmentConfig } from "../../lib/config-file.js";
-import { errorHandler, successMSG } from "../../lib/messages.js";
+import { errorHandler, infoMSG, successMSG } from "../../lib/messages.js";
 
 /**
  * Maps an array of tags to an array of objects with key-value pairs.
@@ -61,11 +61,15 @@ function repeatableTags(rawFilter: DeviceQuery, { keys, values }: { keys: string
   }
 }
 
+const DEFAULT_AMOUNT = 50;
+
 interface IOptions {
   environment?: string;
   tagkey: string[];
   tagvalue: string[];
   name?: string;
+  amount?: number;
+  page?: number;
   stringify?: boolean;
   json?: boolean;
   raw?: boolean;
@@ -78,7 +82,9 @@ async function deviceList(options: IOptions) {
   }
 
   const resources = new Resources({ token: config.profileToken, region: config.profileRegion });
-  const filter: DeviceQuery = { amount: 50, fields: ["id", "name", "active", "last_input"], filter: { tags: [{}] } };
+  const amount = options.amount ?? DEFAULT_AMOUNT;
+  const page = options.page ?? 1;
+  const filter: DeviceQuery = { amount, page, fields: ["id", "name", "active", "last_input"], filter: { tags: [{}] } };
   if (filter.filter && options.name) {
     filter.filter.name = `*${options.name}*`;
   }
@@ -104,6 +110,10 @@ async function deviceList(options: IOptions) {
     console.table(resultList);
   }
   successMSG(`${kleur.cyan(deviceList.length)} devices found.`);
+  // A full page is the only sign that another one exists: the API sends no total.
+  if (deviceList.length === amount) {
+    infoMSG(`There may be more devices: pass --amount ${amount} --page ${page + 1}.`);
+  }
 }
 
 export { deviceList, mapDate, mapTags };

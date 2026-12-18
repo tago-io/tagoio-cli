@@ -90,6 +90,46 @@ describe("widgetEdit", () => {
     const patch = resourcesInstance.dashboards.widgets.edit.mock.calls[0][2];
     expect(patch.display).toEqual({ ...STORED.display, max_data: 2500 });
     expect(patch.resource).toBeUndefined();
+    // No stored data sources, so there is no qty to set.
+    expect(patch.data).toBeUndefined();
+  });
+
+  test("--max-data alone rewrites the qty of every stored data source", async () => {
+    resourcesInstance.dashboards.widgets.info.mockResolvedValue({
+      ...structuredClone(STORED),
+      data: [
+        { origin: "d1", variables: ["temperature", "humidity"] },
+        { origin: "d2", variables: ["status"], qty: 100 },
+      ],
+    });
+    const { widgetEdit } = await import("./widget-edit.js");
+    await widgetEdit(W, { dashboard: D, maxData: 500 });
+
+    const patch = resourcesInstance.dashboards.widgets.edit.mock.calls[0][2];
+    expect(patch.data).toEqual([
+      { origin: "d1", variables: ["temperature", "humidity"], qty: 500 },
+      { origin: "d2", variables: ["status"], qty: 500 },
+    ]);
+  });
+
+  test("with --data, --max-data fills qty only where the source has none", async () => {
+    const { widgetEdit } = await import("./widget-edit.js");
+    await widgetEdit(W, { dashboard: D, maxData: 500, data: '[{"origin":"d1","variables":["a"]},{"origin":"d2","variables":["b"],"qty":20}]' });
+
+    const patch = resourcesInstance.dashboards.widgets.edit.mock.calls[0][2];
+    expect(patch.data).toEqual([
+      { origin: "d1", variables: ["a"], qty: 500 },
+      { origin: "d2", variables: ["b"], qty: 20 },
+    ]);
+  });
+
+  test("--data with a source missing qty and no --max-data warns that it shows 15 records", async () => {
+    const { infoMSG } = await import("../../lib/messages.js");
+    vi.mocked(infoMSG).mockClear();
+    const { widgetEdit } = await import("./widget-edit.js");
+    await widgetEdit(W, { dashboard: D, data: '[{"origin":"d1","variables":["a"]},{"origin":"d2","variables":["b"],"qty":20}]' });
+
+    expect(infoMSG).toHaveBeenCalledWith(expect.stringMatching(/15 records per variable for a data source without qty \(1 of 2 here\)/));
   });
 
   test("--background keeps the other theme colors and the rest of display", async () => {

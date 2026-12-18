@@ -8,6 +8,7 @@ const errorHandlerMock = vi.fn((str: unknown): void => {
 });
 
 const devicesListMock = vi.fn();
+const infoMSGMock = vi.fn();
 
 vi.mock("@tago-io/sdk", () => ({
   Resources: function Resources() {
@@ -24,6 +25,7 @@ vi.mock("../../lib/config-file.js", () => ({
 vi.mock("../../lib/messages.js", () => ({
   errorHandler: errorHandlerMock,
   successMSG: vi.fn(),
+  infoMSG: infoMSGMock,
 }));
 
 describe("deviceList", () => {
@@ -142,5 +144,53 @@ describe("mapDate", () => {
     const formatted = mapDate(d, {});
     expect(formatted).toBeDefined();
     expect(typeof formatted).toBe("string");
+  });
+});
+
+describe("paging", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const device = (index: number) => ({ id: `d${index}`, name: `Dev ${index}`, active: true, last_input: null, tags: [] });
+
+  test("asks for 50 devices on page 1 by default", async () => {
+    getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig());
+    devicesListMock.mockResolvedValue([]);
+    vi.spyOn(console, "table").mockImplementation(() => undefined);
+
+    const { deviceList } = await import("./device-list.js");
+    await deviceList({ tagkey: [], tagvalue: [] } as never);
+    expect(devicesListMock.mock.calls[0][0]).toMatchObject({ amount: 50, page: 1 });
+  });
+
+  test("--amount and --page reach the request", async () => {
+    getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig());
+    devicesListMock.mockResolvedValue([]);
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const { deviceList } = await import("./device-list.js");
+    await deviceList({ tagkey: [], tagvalue: [], amount: 100, page: 3, json: true } as never);
+    expect(devicesListMock.mock.calls[0][0]).toMatchObject({ amount: 100, page: 3 });
+  });
+
+  test("a full page names the next one", async () => {
+    getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig());
+    devicesListMock.mockResolvedValue([device(1), device(2)]);
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const { deviceList } = await import("./device-list.js");
+    await deviceList({ tagkey: [], tagvalue: [], amount: 2, page: 4, json: true } as never);
+    expect(infoMSGMock).toHaveBeenCalledWith("There may be more devices: pass --amount 2 --page 5.");
+  });
+
+  test("a page with fewer devices than --amount says nothing more", async () => {
+    getEnvironmentConfigMock.mockReturnValue(makeEnvironmentConfig());
+    devicesListMock.mockResolvedValue([device(1)]);
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const { deviceList } = await import("./device-list.js");
+    await deviceList({ tagkey: [], tagvalue: [], amount: 2, json: true } as never);
+    expect(infoMSGMock).not.toHaveBeenCalled();
   });
 });

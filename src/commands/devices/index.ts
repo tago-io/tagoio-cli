@@ -1,6 +1,7 @@
 import { Command } from "commander";
 
 import { cmdRepeatableValue } from "../../lib/commander-repeatable.js";
+import { handlePositiveInteger } from "../../lib/parse-whole-number.js";
 import { changeBucketType } from "./change-bucket-type.js";
 import { changeNetworkOrConnector } from "./change-network.js";
 import { copyDeviceData } from "./copy-data.js";
@@ -227,6 +228,8 @@ Example:
     .option("-n, --name [deviceName]", "partial name of the device name")
     .option("-k, --tagkey [key]", "tag key to filter in", cmdRepeatableValue, [])
     .option("-v, --tagvalue [value]", "tag value to filter in", cmdRepeatableValue, [])
+    .option("--amount <number>", "how many devices to fetch (default: 50)", handlePositiveInteger)
+    .option("--page <number>", "page of results, starting at 1", handlePositiveInteger)
     .option("-s, --stringify", "return list as text")
     .option("--tags", "display tags")
     .option("--json", "return json list")
@@ -235,11 +238,15 @@ Example:
     .addHelpText(
       "after",
       `
+    The list comes in pages of --amount devices. When a page comes back full,
+    a note on stderr names the next --page; keep going until a page has fewer
+    devices than --amount.
 
 Example:
     $ tagoio device-list
     $ tagoio device-list --name Device -s
-    $ tagoio device-list -t device_type -v sensor
+    $ tagoio device-list -k device_type -v sensor
+    $ tagoio device-list -k device_type -v sensor --amount 100 --page 2 --json
        `,
     );
 

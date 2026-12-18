@@ -4,7 +4,7 @@ import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
 import { assertTagMode, buildTagPairs, combineTags, readsStoredTags } from "../../lib/tag-pairs.js";
 import { pickAccessIDFromTagoIO } from "../../prompt/pick-access-id-from-tagoio.js";
-import { type AccessTarget, resolvePermissions, resolveTargets } from "./access-policy-payload.js";
+import { type AccessTarget, grantsGetData, resolvePermissions, resolveTargets, targetsRunUsers, warnGetDataForRunUsers } from "./access-policy-payload.js";
 
 /**
  * The patch shape the API accepts, which `Partial<AccessInfo>` cannot express:
@@ -35,6 +35,13 @@ function failWith(message: string, code: string, useJSON?: boolean): never {
     errorHandlerJSON(message, code);
   }
   errorHandler(`${code}: ${message}`);
+}
+
+async function readPolicy(resources: Resources, id: string, useJSON?: boolean) {
+  return resources.accessManagement.info(id).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    failWith(`Access policy ${id} not found: ${message}`, "not_found", useJSON);
+  });
 }
 
 async function accessManagementEdit(idArg: string | undefined, options: IOptions) {
@@ -83,16 +90,16 @@ async function accessManagementEdit(idArg: string | undefined, options: IOptions
     patch.active = Boolean(options.activate);
   }
 
+  // One read serves both merged or appended tags and the get_data warning. The
+  // warning needs the stored half only when the passed half could trigger it;
+  // any other edit must not pay for a lookup it does not use.
+  const needsStoredPolicy = (!targets && grantsGetData(permissions)) || (!permissions && targetsRunUsers(targets));
+  const needsStored = readsStoredTags(options) || needsStoredPolicy;
+  const stored = needsStored ? await readPolicy(resources, id, options.json) : undefined;
+
   if (options.tagkey?.length) {
     const incoming = buildTagPairs(options.tagkey, options.tagvalue);
-    if (readsStoredTags(options)) {
-      // Only merge and append read first — a replace must not pay for a lookup it
-      // does not use.
-      const info = await resources.accessManagement.info(id);
-      patch.tags = combineTags(info?.tags ?? [], incoming, options);
-    } else {
-      patch.tags = incoming;
-    }
+    patch.tags = readsStoredTags(options) ? combineTags(stored?.tags ?? [], incoming, options) : incoming;
   }
 
   if (Object.keys(patch).length === 0) {
@@ -105,6 +112,10 @@ async function accessManagementEdit(idArg: string | undefined, options: IOptions
     // resource, which is better documentation than the CLI could carry.
     failWith(`Failed to edit access policy ${id}: ${message}`, "edit_failed", options.json);
   });
+
+  if (permissions || targets) {
+    warnGetDataForRunUsers(permissions ?? stored?.permissions, targets ?? (stored?.targets as AccessTarget[] | undefined));
+  }
 
   if (options.json) {
     // `accessManagement.edit` resolves a plain string ("Access Management
