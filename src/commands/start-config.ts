@@ -11,7 +11,8 @@ import { errorHandler, highlightMSG, infoMSG } from "../lib/messages.js";
 import { globalConfigDir, resolveScope, setScopeOverride } from "../lib/resolve-scope.js";
 import { readToken, writeToken } from "../lib/token.js";
 import { promptTextToEnter } from "../prompt/text-prompt.js";
-import { getTagoDeployURL, tagoLogin } from "./login.js";
+import { type Endpoints, isSameAPI, regionEndpoints } from "../lib/region-flag.js";
+import { getTagoDeployURL, loginToEnvironment } from "./login.js";
 
 const DEFAULT_ENV = "dev";
 const DEFAULT_API_ENDPOINT = "https://api.tago.io";
@@ -28,6 +29,8 @@ interface ConfigOptions {
   apiEndpoint?: string;
   /** SSE endpoint URL. Must be paired with `apiEndpoint`. */
   sseEndpoint?: string;
+  /** --region: `us` or `eu`. Not combined with the endpoint flags. */
+  region?: string;
   /**
    * Commander stores `--no-input` as `input: false` (negation flag), with the
    * default being `true`. startConfig normalizes this (plus the non-TTY case)
@@ -285,6 +288,7 @@ async function startConfig(positional: string, options: ConfigOptions = {}): Pro
     errorHandler(`Invalid --scope value: '${options.scope}'. Use 'local' or 'global'.`);
   }
 
+  const regionURLs = regionFromFlags(options);
   const envName = resolveEnvName(positional, options.name);
 
   // Step 2 (early): bootstrap the chosen scope's tagoconfig.json. Must run
@@ -335,23 +339,34 @@ async function startConfig(positional: string, options: ConfigOptions = {}): Pro
   }
 
   let token = options.token;
-  let tagoAPIURL = options.apiEndpoint;
-  let tagoSSEURL: string | undefined = options.sseEndpoint;
+  let tagoAPIURL = options.apiEndpoint ?? regionURLs?.urlAPI;
+  let tagoSSEURL: string | undefined = options.sseEndpoint ?? regionURLs?.urlSSE;
 
-  if (!token) {
+  // A token is tied to its region: moving the environment to another API
+  // needs a new login, so the token on disk is left out.
+  const choosesAPI = options.region !== undefined || Boolean(options.apiEndpoint);
+  const movesRegion = choosesAPI && !isSameAPI(tagoAPIURL, configFile[envName]?.tagoAPIURL);
+  if (!token && !movesRegion) {
     token = readToken(envName);
   }
   if (!token) {
     if (noInput) {
-      errorHandler("--no-input requires --token <token> for authentication.");
+      errorHandler(
+        movesRegion
+          ? "Changing the environment's region needs a new token: pass --token, or run without --no-input to log in."
+          : "--no-input requires --token <token> for authentication.",
+      );
     }
-    const data = await createEnvironmentToken(envName);
+    if (movesRegion && state.tokenExists) {
+      infoMSG("The stored token belongs to the environment's current region, so log in again for the new one.");
+    }
+    const data = await createEnvironmentToken(envName, options);
     token = data?.profileToken;
     tagoAPIURL = tagoAPIURL || data?.tagoDeployUrl;
     tagoSSEURL = tagoSSEURL || data?.tagoDeploySse;
   } else if (options.token) {
     // Token came from the flag. Persist it to the lock file.
-    if (!noInput && !options.apiEndpoint) {
+    if (!noInput && !options.apiEndpoint && options.region === undefined) {
       const urlConfig = await getTagoDeployURL();
       tagoAPIURL = urlConfig?.urlAPI || tagoAPIURL;
       tagoSSEURL = urlConfig?.urlSSE || tagoSSEURL;
@@ -446,10 +461,27 @@ async function startConfig(positional: string, options: ConfigOptions = {}): Pro
 }
 
 /**
- * @description Helper used by interactive flows when no token is on disk and
- * the user has not passed `-t`. Prompts for the login flow.
+ * --region as the endpoints init stores and logs in to. It cannot be combined
+ * with --api-endpoint/--sse-endpoint, since both choose the API.
  */
-async function createEnvironmentToken(environment: string) {
+function regionFromFlags(options: ConfigOptions): Endpoints | undefined {
+  if (options.region === undefined) {
+    return undefined;
+  }
+  if (options.apiEndpoint || options.sseEndpoint) {
+    errorHandler(
+      "--region cannot be used with --api-endpoint or --sse-endpoint: both choose the API. Use --region for TagoIO's regions and the endpoint flags for TagoDeploy.",
+    );
+  }
+  return regionEndpoints(options.region);
+}
+
+/**
+ * @description Helper used by interactive flows when no token is on disk and
+ * the user has not passed `-t`. Prompts for the login flow, which logs in at
+ * --region or at the endpoint flags when given.
+ */
+async function createEnvironmentToken(environment: string, flags: ConfigOptions) {
   const { tryLogin } = await prompts({
     message: "Do you want to login and create a profile-token now?",
     type: "confirm",
@@ -461,8 +493,8 @@ async function createEnvironmentToken(environment: string) {
   }
   infoMSG(`You can create a token by running: ${highlightMSG("tagoio login")}`);
 
-  const opts = { token: undefined, tagoDeployUrl: undefined, tagoDeploySse: undefined };
-  await tagoLogin(environment, opts);
+  const opts = { token: undefined as string | undefined, region: flags.region, tagoDeployUrl: flags.apiEndpoint, tagoDeploySse: flags.sseEndpoint };
+  await loginToEnvironment(environment, opts);
 
   return {
     profileToken: opts.token,

@@ -90,6 +90,7 @@ function buildProgram(defaultEnv: string): Command {
     .option("-t, --token <profile-token>", "profile token of the environment and skip login step")
     .option("--name <name>", "env name (alias for [environment]); flag wins if both are passed")
     .option("--scope <scope>", "force a specific profile scope: 'local' or 'global'")
+    .option("--region <region>", "TagoIO region of the account: us or eu (default: us)")
     .option("--api-endpoint <url>", "API endpoint URL (must be paired with --sse-endpoint)")
     .option("--sse-endpoint <url>", "SSE endpoint URL (must be paired with --api-endpoint)")
     .option("--no-input", "fail instead of prompting; --token required for authentication")
@@ -100,9 +101,18 @@ function buildProgram(defaultEnv: string): Command {
       `
     Note: If you don't store credentials with -t, you must run tagoio login.
 
+    --region picks where the account lives: us (api.tago.io) or eu
+    (api.eu-w1.tago.io). The login, its PIN code and the token all go there,
+    and an eu environment keeps the region for every later command. Moving
+    an environment to another region logs in again, since a token works only
+    in the region that issued it. Without --region, init asks whether you
+    use a TagoDeploy endpoint; for TagoDeploy, pass --api-endpoint and
+    --sse-endpoint instead.
+
 Example:
     $ tagoio init
     $ tagoio init prod
+    $ tagoio init devEU --region eu
     $ tagoio init -t eb8a1d42-0f28-4ee7-9862-839920eb1cb0
     $ tagoio init --scope global
     $ tagoio init --no-input --name dev --scope local --api-endpoint https://api.tago.io --sse-endpoint https://sse.tago.io -t TOKEN
@@ -116,6 +126,7 @@ Example:
     .option("-u, --email <email>", "your TagoIO email")
     .option("-p, --password <password>", "your TagoIO password")
     .option("-t, --token <profile-token>", "set a profile-token for the environment and skip login step")
+    .option("--region <region>", "TagoIO region of the account: us or eu (default: the environment's, else us)")
     .option("--scope <scope>", "force a specific profile scope: 'local' or 'global'")
     .action(tagoLogin)
     .addHelpText(
@@ -123,8 +134,13 @@ Example:
       `
     Note: No need to login again if you already stored credentials with tagoio init
 
+    login uses the region the environment was set up with in init, so an eu
+    environment logs in to Europe with no flag. --region must match it; to
+    move an environment to another region, run init with --region.
+
 Example:
     $ tagoio login
+    $ tagoio login devEU --region eu
     $ tagoio login -u tago@tago.io -p 12345678
     $ tagoio login -t eb8a1d42-0f28-4ee7-9862-839920eb1cb0
     $ tagoio login --scope global`,
