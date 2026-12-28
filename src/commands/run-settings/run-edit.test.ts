@@ -101,12 +101,20 @@ describe("runEdit", () => {
   test.each([
     ["a missing file", () => join(folder, "missing.png"), "file_not_found"],
     ["a format TagoRUN does not show", () => join(folder, "logo.bmp"), "invalid_image"],
+    ["text in place of an image", () => "Acme Monitoring", "invalid_image"],
   ])("%s fails before anything is uploaded or saved", async (_label, source, code) => {
     writeFileSync(join(folder, "logo.bmp"), "bmp");
 
     await expect(runEdit({ logo: logoFile, favicon: source(), json: true })).rejects.toThrow(`json:${code}:`);
     expect(resourcesInstance.files.uploadFile).not.toHaveBeenCalled();
     expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+  });
+
+  test("says text is not accepted only for a source with no extension", async () => {
+    writeFileSync(join(folder, "logo.bmp"), "bmp");
+
+    await expect(runEdit({ logo: "Acme Monitoring", json: true })).rejects.toThrow(/Text is not accepted/);
+    await expect(runEdit({ logo: join(folder, "logo.bmp"), json: true })).rejects.not.toThrow(/Text is not accepted/);
   });
 
   test("a failed upload fails with upload_failed and saves nothing", async () => {

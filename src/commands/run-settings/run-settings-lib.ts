@@ -11,6 +11,7 @@ interface RunSettingsPatch {
   sidebar_buttons?: unknown[];
   email_templates?: Record<string, unknown>;
   theme?: Record<string, unknown>;
+  dashboard_list?: Record<string, unknown>;
 }
 
 async function readRunSettings(resources: Resources, useJSON?: boolean): Promise<RunInfo> {

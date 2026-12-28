@@ -1,7 +1,7 @@
 import { Resources } from "@tago-io/sdk";
 
 import { getApiURL, getEnvironmentConfig } from "../../lib/config-file.js";
-import { errorHandler, errorHandlerJSON, successMSG } from "../../lib/messages.js";
+import { errorHandler, errorHandlerJSON, infoMSG, successMSG } from "../../lib/messages.js";
 import { fetchCustomWidget, resolveDashboardID, resolveWidgetID } from "./widget-lookup.js";
 import { checkPlacement, moveWidget, resolveTab } from "./widget-placement.js";
 
@@ -22,6 +22,27 @@ function failWith(message: string, code: string, useJSON?: boolean): never {
     errorHandlerJSON(message, code);
   }
   errorHandler(`${code}: ${message}`);
+}
+
+interface SingleWidgetCheck {
+  tabs: { key: string; type?: string }[];
+  arrangement: { tab?: string | null }[];
+  tabKey: string | null;
+  options: IOptions;
+}
+
+/**
+ * On stderr, without blocking: a single_widget tab with one widget sizes it to
+ * the whole tab, so a position passed for it is saved but changes nothing on
+ * screen. With more than one widget the tab works like a dashboard tab.
+ */
+function warnSingleWidgetTab({ tabs, arrangement, tabKey, options }: SingleWidgetCheck): void {
+  const positioned = [options.x, options.y, options.width, options.height].some((value) => value !== undefined);
+  const singleWidget = tabs.some((tab) => tab.key === tabKey && tab.type === "single_widget");
+  const alone = arrangement.filter((entry) => entry.tab === tabKey).length === 1;
+  if (positioned && singleWidget && alone) {
+    infoMSG(`Tab ${tabKey} is a single_widget tab: the widget fills it, so --x/--y/--width/--height have no effect.`);
+  }
 }
 
 /**
@@ -54,7 +75,8 @@ async function widgetMove(widgetArg: string | undefined, options: IOptions) {
   const current = arrangement.find((entry) => entry.widget_id === widgetID);
 
   // Without --tab the widget stays on its tab; resolveTab would pick the first one.
-  const target = tab === undefined && current ? { tab: current.tab ?? null } : resolveTab((dashboard.tabs ?? []) as { key: string }[], tab);
+  const tabs = (dashboard.tabs ?? []) as { key: string; type?: string }[];
+  const target = tab === undefined && current ? { tab: current.tab ?? null } : resolveTab(tabs, tab);
   if ("error" in target) {
     failWith(target.error, "invalid_tab", options.json);
   }
@@ -69,6 +91,7 @@ async function widgetMove(widgetArg: string | undefined, options: IOptions) {
     const message = error instanceof Error ? error.message : String(error);
     failWith(`Failed to move widget ${widgetID}: ${message}`, "edit_failed", options.json);
   });
+  warnSingleWidgetTab({ tabs, arrangement: moved.arrangement, tabKey: target.tab, options });
 
   if (options.json) {
     process.stdout.write(`${JSON.stringify({ id: widgetID, dashboard_id: dashboardID, ...moved.entry })}\n`);

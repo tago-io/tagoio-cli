@@ -4,6 +4,7 @@ import { makeEnvironmentConfig } from "../../test-utils/mock-config.js";
 import { makeAccount } from "../../test-utils/mock-sdk.js";
 
 const getEnvironmentConfigMock = vi.fn();
+const infoMSGMock = vi.fn();
 
 let resourcesInstance: ReturnType<typeof makeAccount>;
 
@@ -26,7 +27,7 @@ vi.mock("../../lib/messages.js", () => ({
     throw new Error(`json:${code}:${message}`);
   },
   successMSG: vi.fn(),
-  infoMSG: vi.fn(),
+  infoMSG: infoMSGMock,
 }));
 
 vi.mock("../../prompt/pick-dashboard-id-from-tagoio.js", () => ({
@@ -42,6 +43,7 @@ describe("widgetMove", () => {
   beforeEach(() => {
     resourcesInstance = makeAccount();
     getEnvironmentConfigMock.mockReset().mockReturnValue(makeEnvironmentConfig());
+    infoMSGMock.mockClear();
     resourcesInstance.dashboards.widgets.info.mockResolvedValue({ id: W, type: "iframe", label: "Customer" });
     resourcesInstance.dashboards.info.mockResolvedValue({
       tabs: [{ key: "app", value: "App", type: "single_widget" }],
@@ -82,6 +84,61 @@ describe("widgetMove", () => {
 
     await expect(widgetMove(W, { dashboard: D, x: 1 })).rejects.toThrow(/invalid_position/);
     expect(resourcesInstance.dashboards.edit).not.toHaveBeenCalled();
+  });
+
+  describe("single_widget tab", () => {
+    const SINGLE_WIDGET_WARNING = "Tab app is a single_widget tab: the widget fills it, so --x/--y/--width/--height have no effect.";
+
+    test("a position passed for it warns, and the move still saves", async () => {
+      const { widgetMove } = await import("./widget-move.js");
+      await widgetMove(W, { dashboard: D, tab: "app", width: 2 });
+
+      expect(infoMSGMock).toHaveBeenCalledWith(SINGLE_WIDGET_WARNING);
+      expect(resourcesInstance.dashboards.edit).toHaveBeenCalled();
+    });
+
+    test("the widget's current tab counts when --tab is left out", async () => {
+      resourcesInstance.dashboards.info.mockResolvedValue({
+        tabs: [{ key: "app", value: "App", type: "single_widget" }],
+        arrangement: [{ widget_id: W, x: 0, y: 0, width: 4, height: 10, tab: "app" }],
+      });
+      const { widgetMove } = await import("./widget-move.js");
+      await widgetMove(W, { dashboard: D, height: 12 });
+
+      expect(infoMSGMock).toHaveBeenCalledWith(SINGLE_WIDGET_WARNING);
+    });
+
+    test("a tab shared with another widget stays silent, since it works like a dashboard tab", async () => {
+      resourcesInstance.dashboards.info.mockResolvedValue({
+        tabs: [{ key: "app", value: "App", type: "single_widget" }],
+        arrangement: [
+          { widget_id: W, x: 0, y: 0, width: 4, height: 10, tab: null },
+          { widget_id: "other", x: 0, y: 0, width: 4, height: 6, tab: "app" },
+        ],
+      });
+      const { widgetMove } = await import("./widget-move.js");
+      await widgetMove(W, { dashboard: D, tab: "app", width: 2 });
+
+      expect(infoMSGMock).not.toHaveBeenCalled();
+    });
+
+    test("--tab alone stays silent", async () => {
+      const { widgetMove } = await import("./widget-move.js");
+      await widgetMove(W, { dashboard: D, tab: "app" });
+
+      expect(infoMSGMock).not.toHaveBeenCalled();
+    });
+
+    test("a normal tab stays silent", async () => {
+      resourcesInstance.dashboards.info.mockResolvedValue({
+        tabs: [{ key: "main", value: "Main", type: "normal" }],
+        arrangement: [{ widget_id: W, x: 0, y: 0, width: 4, height: 10, tab: "main" }],
+      });
+      const { widgetMove } = await import("./widget-move.js");
+      await widgetMove(W, { dashboard: D, width: 2 });
+
+      expect(infoMSGMock).not.toHaveBeenCalled();
+    });
   });
 
   test("only custom widgets move", async () => {

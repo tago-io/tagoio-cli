@@ -97,7 +97,8 @@ describe("widgetCreate", () => {
       label: "Sensors",
       type: "iframe",
       display: { url: "", parameters: [{ key: "view_type", value: "viewer" }], max_data: 2500, resource_options: { device: { groups: [{ id: "g1" }] } } },
-      data: [{ origin: "6a91f697b1ccff000c3eb271", variables: ["temperature"] }],
+      // A custom widget reads qty, not max_data, so --max-data is also each source's qty.
+      data: [{ origin: "6a91f697b1ccff000c3eb271", variables: ["temperature"], qty: 2500 }],
       resource: [{ type: "device", filter: [{ key: "device_type", value: "sensor" }], view: ["name"] }],
       analysis_run: "6adf6f3f12f2ac000cb16d2c",
     });

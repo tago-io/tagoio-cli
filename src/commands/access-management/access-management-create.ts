@@ -3,7 +3,7 @@ import { type AccessCreateInfo, Resources } from "@tago-io/sdk";
 import { getEnvironmentConfig } from "../../lib/config-file.js";
 import { errorHandler, errorHandlerJSON, requireOrFail, successMSG } from "../../lib/messages.js";
 import { buildTags } from "../devices/device-create.js";
-import { resolvePermissions, resolveTargets } from "./access-policy-payload.js";
+import { resolvePermissions, resolveTargets, warnGetDataForRunUsers } from "./access-policy-payload.js";
 
 interface IOptions {
   environment?: string;
@@ -43,6 +43,7 @@ async function accessManagementCreate(nameArg: string | undefined, options: IOpt
   if (!targets) {
     failWith("A policy needs targets — pass --targets with JSON, or --targets-file with a path.", "missing_input", options.json);
   }
+  warnGetDataForRunUsers(permissions, targets);
 
   const resources = new Resources({ token: config.profileToken, region: config.profileRegion });
 

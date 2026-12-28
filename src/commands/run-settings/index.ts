@@ -44,8 +44,8 @@ Example:
     .alias("rn-ed")
     .description("change the TagoRUN name, logos and favicon.")
     .option(ENV_FLAGS, ENV_HELP)
-    .option("--name <name>", "name shown in the sidebar and the browser tab")
-    .option("--logo <file|url>", "logo at the top of the sidebar")
+    .option("--name <name>", "name of the TagoRUN application; the top of the sidebar shows --logo, not this name")
+    .option("--logo <file|url>", "image at the top of the sidebar: an image URL or a local image file, not text")
     .option("--signin-logo <file|url>", "logo on the sign-in and sign-up pages (default: the sidebar logo)")
     .option("--favicon <file|url>", "icon in the browser tab")
     .option("--json", "return result as json")
@@ -53,6 +53,10 @@ Example:
     .addHelpText(
       "after",
       `
+    The top of the sidebar always shows an image: the --logo, or the TagoRUN
+    logo when none is set. It has no text-only mode, so to show a name there,
+    use an image that contains the text.
+
     Each image is a URL or a local .png, .jpg, .jpeg, .svg or .gif file. A file
     is uploaded to the run/ folder in Files under its name plus a short hash of
     its content, and its Files URL is stored. Pass "" to clear an image.
@@ -228,11 +232,14 @@ Example:
   program
     .command("run-sidebar-layout")
     .alias("rs-lyt")
-    .description("show or change the TagoRUN sidebar layout: Grid or List, and whether users can hide buttons.")
+    .description("show or change the TagoRUN sidebar layout: Grid or List, whether users can hide buttons, and the Dashboards list.")
     .argument("[layout]", "grid or list; leave out to keep the current one")
     .option(ENV_FLAGS, ENV_HELP)
     .option("--allow-hide", "let users hide buttons marked --starts-hidden")
     .option("--no-allow-hide", "users cannot hide buttons; every button stays in view")
+    .option("--dashboard-search", "show the Dashboards list with its search and sort header")
+    .option("--no-dashboard-search", "show the Dashboards list without search; it disappears when it has nothing to list")
+    .option("--dashboard-label <text>", 'title of the Dashboards list; "" goes back to "Dashboards"')
     .option("--json", "return result as json")
     .action(runSidebarLayout)
     .addHelpText(
@@ -243,10 +250,18 @@ Example:
     'run-sidebar-add --help'); List shows rows with the label beside the icon.
     The layout applies to the whole sidebar.
 
+    Under the buttons, the Dashboards list shows the dashboards the user can
+    open that no sidebar button points to. Without search, the list and its
+    "Dashboards / No dashboards" title disappear when every such dashboard
+    already has a button; with search, they always show. Nothing hides the
+    list while a dashboard is left without a button.
+
 Example:
     $ tagoio run-sidebar-layout
     $ tagoio run-sidebar-layout list
     $ tagoio run-sidebar-layout grid --allow-hide
+    $ tagoio run-sidebar-layout --no-dashboard-search
+    $ tagoio run-sidebar-layout --dashboard-label "Sites"
        `,
     );
 

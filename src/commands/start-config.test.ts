@@ -63,7 +63,7 @@ vi.mock("../lib/scope-notice.js", () => ({
 
 vi.mock("./login.js", () => ({
   getTagoDeployURL: vi.fn(),
-  tagoLogin: vi.fn(),
+  loginToEnvironment: vi.fn(),
 }));
 
 vi.mock("../prompt/text-prompt.js", () => ({
@@ -76,6 +76,10 @@ vi.mock("@tago-io/sdk", () => ({
       profiles: { info: async () => ({ info: { id: "6a91f697b1ccff000c3eb271", name: "Third" } }) },
       info: async () => ({ email: "dev@example.com" }),
     };
+  },
+  regionsDefinition: {
+    "eu-w1": { api: "https://api.eu-w1.tago.io", sse: "https://sse.eu-w1.tago.io/events" },
+    "us-e1": { api: "https://api.tago.io", sse: "https://sse.tago.io/events" },
   },
 }));
 
@@ -203,6 +207,128 @@ describe("startConfig — clig.dev flow", () => {
     await expect(startConfig("", { input: false })).rejects.toThrow();
 
     expect(detectInitStateMock).toHaveBeenCalledWith("dev");
+  });
+
+  describe("--region", () => {
+    const globalState = { ...freshState, scope: { ...localScope, scope: "global" as const } };
+
+    test("an unknown region fails before any other step", async () => {
+      const { startConfig } = await import("./start-config.js");
+
+      await expect(startConfig("dev", { region: "br" })).rejects.toThrow();
+      expect(errorHandlerMock.mock.calls[0][0]).toBe('Invalid --region "br". Use one of: us, eu.');
+      expect(detectInitStateMock).not.toHaveBeenCalled();
+    });
+
+    test("--region with the endpoint flags fails, since both choose the API", async () => {
+      const { startConfig } = await import("./start-config.js");
+
+      await expect(startConfig("dev", { region: "eu", apiEndpoint: "https://api.x.io", sseEndpoint: "https://sse.x.io" })).rejects.toThrow();
+      expect(errorHandlerMock.mock.calls[0][0]).toContain("--region cannot be used with --api-endpoint or --sse-endpoint");
+      expect(detectInitStateMock).not.toHaveBeenCalled();
+    });
+
+    test("the login runs at --region, without the TagoDeploy question", async () => {
+      detectInitStateMock.mockReturnValue(freshState);
+      const { getConfigFile } = await import("../lib/config-file.js");
+      (getConfigFile as ReturnType<typeof vi.fn>).mockReturnValue({});
+      const login = await import("./login.js");
+      const promptsModule = await import("prompts");
+      promptsModule.default.inject([true]);
+
+      const { startConfig } = await import("./start-config.js");
+      await startConfig("devEU", { region: "eu" });
+
+      expect(login.loginToEnvironment).toHaveBeenCalledWith("devEU", expect.objectContaining({ region: "eu" }));
+      expect(login.getTagoDeployURL).not.toHaveBeenCalled();
+    });
+
+    test("the login runs at --api-endpoint and --sse-endpoint when they are passed", async () => {
+      detectInitStateMock.mockReturnValue(freshState);
+      const { getConfigFile } = await import("../lib/config-file.js");
+      (getConfigFile as ReturnType<typeof vi.fn>).mockReturnValue({});
+      const login = await import("./login.js");
+      const promptsModule = await import("prompts");
+      promptsModule.default.inject([true]);
+
+      const { startConfig } = await import("./start-config.js");
+      await startConfig("devEU", { apiEndpoint: "https://api.eu-w1.tago.io", sseEndpoint: "https://sse.eu-w1.tago.io/events" });
+
+      expect(login.loginToEnvironment).toHaveBeenCalledWith(
+        "devEU",
+        expect.objectContaining({ tagoDeployUrl: "https://api.eu-w1.tago.io", tagoDeploySse: "https://sse.eu-w1.tago.io/events" }),
+      );
+    });
+
+    test.each([
+      ["eu", { tagoAPIURL: "https://api.eu-w1.tago.io", tagoSSEURL: "https://sse.eu-w1.tago.io/events" }],
+      ["us", { tagoAPIURL: undefined, tagoSSEURL: undefined }],
+    ])("-t with --region %s skips the TagoDeploy question and stores the region", async (region, stored) => {
+      detectInitStateMock.mockReturnValue(globalState);
+      const { getConfigFile, writeConfigFileEnv } = await import("../lib/config-file.js");
+      (getConfigFile as ReturnType<typeof vi.fn>).mockReturnValue({});
+      const login = await import("./login.js");
+
+      const { startConfig } = await import("./start-config.js");
+      await startConfig("devEU", { token: "tok-1", region });
+
+      expect(login.getTagoDeployURL).not.toHaveBeenCalled();
+      expect((writeConfigFileEnv as ReturnType<typeof vi.fn>).mock.calls[0][1]).toMatchObject(stored);
+    });
+
+    test("-t without --region still asks the TagoDeploy question", async () => {
+      detectInitStateMock.mockReturnValue(globalState);
+      const { getConfigFile } = await import("../lib/config-file.js");
+      (getConfigFile as ReturnType<typeof vi.fn>).mockReturnValue({});
+      const login = await import("./login.js");
+
+      const { startConfig } = await import("./start-config.js");
+      await startConfig("dev", { token: "tok-1" });
+
+      expect(login.getTagoDeployURL).toHaveBeenCalled();
+    });
+
+    /** A token is tied to its region, so the stored one cannot authenticate against the new API. */
+    test("moving an environment to another region logs in again instead of reusing the stored token", async () => {
+      detectInitStateMock.mockReturnValue({ ...reInitState, scope: globalState.scope });
+      const { getConfigFile } = await import("../lib/config-file.js");
+      (getConfigFile as ReturnType<typeof vi.fn>).mockReturnValue({ devEU: { id: "x", tagoAPIURL: "https://api.eu-w1.tago.io" } });
+      const token = await import("../lib/token.js");
+      const login = await import("./login.js");
+      const promptsModule = await import("prompts");
+      promptsModule.default.inject([true]);
+
+      const { startConfig } = await import("./start-config.js");
+      await startConfig("devEU", { region: "us", force: true });
+
+      expect(token.readToken).not.toHaveBeenCalled();
+      expect(login.loginToEnvironment).toHaveBeenCalledWith("devEU", expect.objectContaining({ region: "us" }));
+    });
+
+    test("moving the region with --no-input and no --token fails naming both ways out", async () => {
+      detectInitStateMock.mockReturnValue({ ...reInitState, scope: globalState.scope });
+      const { getConfigFile } = await import("../lib/config-file.js");
+      (getConfigFile as ReturnType<typeof vi.fn>).mockReturnValue({ devEU: { id: "x", tagoAPIURL: "https://api.eu-w1.tago.io" } });
+
+      const { startConfig } = await import("./start-config.js");
+      await expect(startConfig("devEU", { region: "us", force: true, input: false })).rejects.toThrow();
+      expect(errorHandlerMock.mock.calls[0][0]).toContain("Changing the environment's region needs a new token");
+    });
+
+    test("a re-init in the same region keeps the stored token", async () => {
+      detectInitStateMock.mockReturnValue({ ...reInitState, scope: globalState.scope });
+      const { getConfigFile, writeConfigFileEnv } = await import("../lib/config-file.js");
+      (getConfigFile as ReturnType<typeof vi.fn>).mockReturnValue({ devEU: { id: "x", tagoAPIURL: "https://api.eu-w1.tago.io/" } });
+      const token = await import("../lib/token.js");
+      (token.readToken as ReturnType<typeof vi.fn>).mockReturnValueOnce("stored-token");
+      const login = await import("./login.js");
+
+      const { startConfig } = await import("./start-config.js");
+      await startConfig("devEU", { region: "eu", force: true });
+
+      expect(login.loginToEnvironment).not.toHaveBeenCalled();
+      expect((writeConfigFileEnv as ReturnType<typeof vi.fn>).mock.calls[0][1].tagoAPIURL).toBe("https://api.eu-w1.tago.io");
+    });
   });
 
   test("invalid --scope value errors actionably", async () => {

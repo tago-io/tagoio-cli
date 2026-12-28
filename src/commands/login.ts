@@ -1,9 +1,11 @@
 import { mkdirSync } from "node:fs";
-import { Account, OTPType } from "@tago-io/sdk";
+import { Account, type GenericModuleParams, OTPType } from "@tago-io/sdk";
 import prompts from "prompts";
 
 import { addHttpsToUrl } from "../lib/add-https-to-url.js";
+import { getConfigFile, type IEnvironment } from "../lib/config-file.js";
 import { errorHandler, highlightMSG, successMSG } from "../lib/messages.js";
+import { type Endpoints, isSameAPI, regionEndpoints } from "../lib/region-flag.js";
 import { globalConfigDir, resolveScope, setScopeOverride } from "../lib/resolve-scope.js";
 import { printScopeBanner } from "../lib/scope-notice.js";
 import { writeToken } from "../lib/token.js";
@@ -11,7 +13,7 @@ import { writeToken } from "../lib/token.js";
 /**
  * @description Set the TagoIO deploy URL.
  */
-async function getTagoDeployURL(): Promise<{ urlAPI: string; urlSSE: string } | undefined> {
+async function getTagoDeployURL(): Promise<Endpoints | undefined> {
   const { tagoDeployUrl } = await prompts({
     message: "Do you have a TagoIO Deploy customized API Endpoint?",
     type: "confirm",
@@ -46,9 +48,6 @@ async function getTagoDeployURL(): Promise<{ urlAPI: string; urlSSE: string } | 
     urlSSE = sseUrl.toString();
   }
 
-  process.env.TAGOIO_API = sanitizedUrlAPI;
-  process.env.TAGOIO_SSE = urlSSE;
-
   return { urlAPI: sanitizedUrlAPI, urlSSE };
 }
 
@@ -61,28 +60,36 @@ interface LoginOptions {
   email?: string;
   password?: string;
   token?: string;
+  /** --region: `us` or `eu`. When set, the TagoDeploy question is skipped. */
+  region?: string;
+  /** Endpoints to log in to, when the caller already has them; also set on return with the ones used. */
   tagoDeployUrl?: string;
   tagoDeploySse?: string;
   scope?: "local" | "global";
+}
+
+interface Credentials {
+  email: string;
+  password: string;
+  /** Undefined leaves the SDK default: us-e1, or TAGOIO_API when it is exported. */
+  region: GenericModuleParams["region"] | undefined;
 }
 
 /**
  * Handles the OTP login process.
  * @param {Object} options - The OTP login options.
  * @param {OTPType} options.otp_autosend - The OTP type to use for login.
- * @param {Object} loginOptions - The login options.
- * @param {string} loginOptions.email - The user's email.
- * @param {string} loginOptions.password - The user's password.
+ * @param {Object} credentials - The user's email and password, and the region to log in to.
  * @returns {Promise<Object>} - The login result.
  */
-async function handleOTPLogin({ otp_autosend }: { otp_autosend: OTPType }, { email, password }: Required<Pick<LoginOptions, "email" | "password">>) {
+async function handleOTPLogin({ otp_autosend }: { otp_autosend: OTPType }, { email, password, region }: Credentials) {
   if (otp_autosend !== "authenticator") {
-    await Account.requestLoginPINCode({ email, password }, otp_autosend).catch(errorHandler);
+    await Account.requestLoginPINCode({ email, password }, otp_autosend, region).catch(errorHandler);
   }
 
   const pinCode = await prompts({ type: "text", message: `Enter your PIN CODE [${otp_autosend}]: `, name: "value" });
 
-  const loginResult = await Account.login({ email, password, otp_type: otp_autosend, pin_code: pinCode.value } as any).catch(errorHandler);
+  const loginResult = await Account.login({ email, password, otp_type: otp_autosend, pin_code: pinCode.value } as any, region).catch(errorHandler);
   if (!loginResult) {
     errorHandler("Login failed");
   }
@@ -107,20 +114,19 @@ function _parseOTPError(error: unknown): { otp_enabled?: boolean; otp_autosend: 
 }
 
 /**
- * Logs in a user with email and password.
- * @param email The user's email.
- * @param password The user's password.
+ * Logs in a user with email and password, in the region given.
  * @returns A promise that resolves to the login result.
  */
-async function loginWithEmailPassword(email: string, password: string) {
+async function loginWithEmailPassword(credentials: Credentials) {
+  const { email, password, region } = credentials;
   try {
     // @ts-expect-error ts don't know what kind of otp_enabled we are using
-    const loginResult = await Account.login({ email, password });
+    const loginResult = await Account.login({ email, password }, region);
     return loginResult;
   } catch (error: unknown) {
     const otpPayload = _parseOTPError(error);
     if (otpPayload?.otp_enabled) {
-      return handleOTPLogin(otpPayload, { email, password });
+      return handleOTPLogin(otpPayload, credentials);
     }
 
     errorHandler(error);
@@ -152,32 +158,96 @@ async function tagoLogin(environment: string, options: LoginOptions) {
   }
   printScopeBanner(scope);
 
-  const tagoDeploy = await getTagoDeployURL();
-  options.tagoDeployUrl = tagoDeploy?.urlAPI;
-  options.tagoDeploySse = tagoDeploy?.urlSSE;
+  const stored = scope.configExists ? getConfigFile()?.[environment] : undefined;
+  await loginToEnvironment(environment, withStoredEndpoints(environment, options, stored));
+}
+
+/**
+ * `login` keeps the endpoints `init` stored for the environment: without
+ * --region it logs in there. A --region the environment is not set up for
+ * fails, including one with no environment in tagoconfig.json yet, because
+ * login writes only the token and would leave it next to other URLs.
+ */
+function withStoredEndpoints(environment: string, options: LoginOptions, stored: IEnvironment | undefined): LoginOptions {
+  if (options.region === undefined) {
+    return stored?.tagoAPIURL ? { ...options, tagoDeployUrl: stored.tagoAPIURL, tagoDeploySse: stored.tagoSSEURL } : options;
+  }
+  const requested = regionEndpoints(options.region)?.urlAPI;
+  if (!isSameAPI(requested, stored?.tagoAPIURL)) {
+    const current = stored ? `set up for ${stored.tagoAPIURL ?? "the us region"}` : "not in tagoconfig.json yet";
+    errorHandler(`Environment ${environment} is ${current}. To use --region ${options.region}, run: tagoio init ${environment} --region ${options.region}`);
+  }
+  return options;
+}
+
+/** Where to log in: --region, then the endpoints the caller passed, then the TagoDeploy question. */
+async function chooseEndpoints(options: LoginOptions): Promise<Endpoints | undefined> {
+  if (options.region !== undefined) {
+    return regionEndpoints(options.region);
+  }
+  if (options.tagoDeployUrl) {
+    return { urlAPI: options.tagoDeployUrl, urlSSE: options.tagoDeploySse ?? "" };
+  }
+  return getTagoDeployURL();
+}
+
+async function askCredentials(options: LoginOptions): Promise<{ email: string; password: string } | undefined> {
+  let { email, password } = options;
+  if (!email) {
+    ({ email } = await prompts({ type: "text", name: "email", message: "Enter your TagoIO email: " }));
+  }
+  if (!email) {
+    return;
+  }
+  if (!password) {
+    ({ password } = await prompts({ type: "password", name: "password", message: "Enter your password: " }));
+  }
+  return password ? { email, password } : undefined;
+}
+
+/**
+ * Logs in where the options point and writes a profile token for the
+ * environment. Shared by `login` and `init`; the endpoints used and the token
+ * are set back on `options` for `init` to store.
+ */
+async function loginToEnvironment(environment: string, options: LoginOptions) {
+  const endpoints = await chooseEndpoints(options);
+  options.tagoDeployUrl = endpoints?.urlAPI;
+  options.tagoDeploySse = endpoints?.urlSSE;
 
   if (options.token) {
     return writeCustomToken(environment, options.token);
   }
 
-  let { email, password } = options;
-
-  if (!email) {
-    const question = await prompts({ type: "text", name: "email", message: "Enter your TagoIO email: " });
-    ({ email } = question);
-    if (!email) {
-      return;
-    }
+  const login = await askCredentials(options);
+  if (!login) {
+    return;
   }
-  if (!password) {
-    const question = await prompts({ type: "password", name: "password", message: "Enter your password: " });
-    ({ password } = question);
-    if (!password) {
-      return;
-    }
+  const token = await createProfileToken({ ...login, region: sdkRegion(endpoints, options.region) });
+  if (!token) {
+    return;
   }
 
-  const loginResult = await loginWithEmailPassword(email, password);
+  writeToken(token, environment);
+  successMSG(`Token successfully written to the environment ${highlightMSG(environment)}.`);
+  options.token = token;
+}
+
+/**
+ * The region every login call gets. Without endpoints, `--region us` is
+ * us-e1, and no flag at all leaves the SDK default, which still honors an
+ * exported TAGOIO_API as before.
+ */
+function sdkRegion(endpoints: Endpoints | undefined, regionFlag: string | undefined): GenericModuleParams["region"] | undefined {
+  if (endpoints) {
+    return { api: endpoints.urlAPI, sse: endpoints.urlSSE };
+  }
+  return regionFlag === undefined ? undefined : "us-e1";
+}
+
+/** Logs in, asks which profile, and creates a token for it in the same region. */
+async function createProfileToken(credentials: Credentials): Promise<string | undefined> {
+  const loginResult = await loginWithEmailPassword(credentials);
   if (!loginResult) {
     return;
   }
@@ -187,24 +257,21 @@ async function tagoLogin(environment: string, options: LoginOptions) {
   const choices = loginResult.profiles.map((x) => ({ title: formatProfileName(x), value: x.id }));
   const profileQuestion = await prompts({ type: "autocomplete", choices, name: "id", message: "Which profile you want to choose? " });
 
-  const result = await Account.tokenCreate({
-    email,
-    password,
-    expire_time: "3 month",
-    otp_type: (loginResult as any)?.otp_type || undefined,
-    name: "Generated by TagoIO CLI",
-    pin_code: (loginResult as any)?.pin_code || undefined,
-    profile_id: profileQuestion.id,
-  } as any).catch(errorHandler);
+  const { email, password, region } = credentials;
+  const result = await Account.tokenCreate(
+    {
+      email,
+      password,
+      expire_time: "3 month",
+      otp_type: (loginResult as any)?.otp_type || undefined,
+      name: "Generated by TagoIO CLI",
+      pin_code: (loginResult as any)?.pin_code || undefined,
+      profile_id: profileQuestion.id,
+    } as any,
+    region,
+  ).catch(errorHandler);
 
-  if (!result) {
-    return;
-  }
-
-  writeToken(result.token, environment);
-
-  successMSG(`Token successfully written to the environment ${highlightMSG(environment)}.`);
-  options.token = result.token;
+  return result?.token;
 }
 
-export { tagoLogin, getTagoDeployURL };
+export { tagoLogin, getTagoDeployURL, loginToEnvironment };

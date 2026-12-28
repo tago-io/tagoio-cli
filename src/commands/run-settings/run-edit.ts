@@ -49,16 +49,22 @@ function imageChanges(options: EditOptions): ImageChange[] {
   return requested.filter((entry): entry is [ImageField, string] => entry[1] !== undefined).map(([field, source]) => ({ field, source }));
 }
 
-/** Fails before any upload when a local image is missing or not a format TagoRUN shows. */
+/**
+ * Fails before any upload when a local image is missing or not a format
+ * TagoRUN shows. The extension is checked first, so text such as a company
+ * name is reported as not an image instead of as a missing file.
+ */
 function checkLocalImage(source: string, useJSON?: boolean): void {
   if (source === "" || isURL(source)) {
     return;
   }
+  const extension = extname(source).toLowerCase();
+  if (!IMAGE_EXTENSIONS.includes(extension)) {
+    const textNote = extension ? "" : " Text is not accepted.";
+    failWith(`"${source}" is not an image URL or a ${IMAGE_EXTENSIONS.join(", ")} file.${textNote}`, "invalid_image", useJSON);
+  }
   if (!existsSync(source) || !statSync(source).isFile()) {
     failWith(`Image file not found: ${source}`, "file_not_found", useJSON);
-  }
-  if (!IMAGE_EXTENSIONS.includes(extname(source).toLowerCase())) {
-    failWith(`${source} is not an image TagoRUN accepts: ${IMAGE_EXTENSIONS.join(", ")}.`, "invalid_image", useJSON);
   }
 }
 

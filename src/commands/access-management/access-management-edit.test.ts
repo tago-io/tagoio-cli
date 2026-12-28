@@ -4,6 +4,7 @@ import { makeEnvironmentConfig } from "../../test-utils/mock-config.js";
 import { makeAccount } from "../../test-utils/mock-sdk.js";
 
 const getEnvironmentConfigMock = vi.fn();
+const infoMSGMock = vi.fn();
 const errorHandlerMock = vi.fn((str: unknown) => {
   throw new Error(String(str));
 });
@@ -28,7 +29,7 @@ vi.mock("../../lib/messages.js", () => ({
   errorHandler: errorHandlerMock,
   errorHandlerJSON: errorHandlerJSONMock,
   successMSG: vi.fn(),
-  infoMSG: vi.fn(),
+  infoMSG: infoMSGMock,
 }));
 
 vi.mock("../../prompt/pick-access-id-from-tagoio.js", () => ({
@@ -45,6 +46,7 @@ describe("accessManagementEdit", () => {
     resourcesInstance = makeAccount();
     getEnvironmentConfigMock.mockReset().mockReturnValue(makeEnvironmentConfig());
     errorHandlerMock.mockClear();
+    infoMSGMock.mockClear();
     errorHandlerJSONMock.mockClear();
     pickAccessIDMock.mockReset().mockResolvedValue("acc1");
     resourcesInstance.accessManagement.edit.mockResolvedValue("Access Management Successfully Updated");
@@ -110,6 +112,52 @@ describe("accessManagementEdit", () => {
     await accessManagementEdit("acc1", { permissions: PERMISSIONS, tagkey: [], tagvalue: [] } as never);
 
     expect(resourcesInstance.accessManagement.info).not.toHaveBeenCalled();
+  });
+
+  describe("get_data for Run users", () => {
+    const GET_DATA = JSON.stringify([{ effect: "allow", action: ["get_data"], resource: ["device"] }]);
+    const GET_DATA_WARNING = "get_data has no effect for Run users: access on a device already lets them read its data.";
+
+    test("--permissions alone reads the stored targets and warns", async () => {
+      resourcesInstance.accessManagement.info.mockResolvedValue({ id: "acc1", targets: [["run_user", "id", "usr1"]] });
+      const { accessManagementEdit } = await import("./access-management-edit.js");
+      await accessManagementEdit("acc1", { permissions: GET_DATA, tagkey: [], tagvalue: [] } as never);
+
+      expect(resourcesInstance.accessManagement.info).toHaveBeenCalledTimes(1);
+      expect(infoMSGMock).toHaveBeenCalledWith(GET_DATA_WARNING);
+    });
+
+    test("--targets alone reads the stored permissions and warns", async () => {
+      resourcesInstance.accessManagement.info.mockResolvedValue({ id: "acc1", permissions: JSON.parse(GET_DATA) });
+      const { accessManagementEdit } = await import("./access-management-edit.js");
+      await accessManagementEdit("acc1", { targets: TARGETS, tagkey: [], tagvalue: [] } as never);
+
+      expect(infoMSGMock).toHaveBeenCalledWith(GET_DATA_WARNING);
+    });
+
+    test("stays silent when the stored targets hold no Run user", async () => {
+      resourcesInstance.accessManagement.info.mockResolvedValue({ id: "acc1", targets: [["analysis", "id", "ana1"]] });
+      const { accessManagementEdit } = await import("./access-management-edit.js");
+      await accessManagementEdit("acc1", { permissions: GET_DATA, tagkey: [], tagvalue: [] } as never);
+
+      expect(infoMSGMock).not.toHaveBeenCalledWith(GET_DATA_WARNING);
+    });
+
+    test("a failed read fails with not_found before the edit", async () => {
+      resourcesInstance.accessManagement.info.mockRejectedValue(new Error("Access not found"));
+      const { accessManagementEdit } = await import("./access-management-edit.js");
+
+      await expect(accessManagementEdit("acc1", { permissions: GET_DATA, json: true, tagkey: [], tagvalue: [] } as never)).rejects.toThrow(/json:not_found:/);
+      expect(resourcesInstance.accessManagement.edit).not.toHaveBeenCalled();
+    });
+
+    test("both flags passed need no read", async () => {
+      const { accessManagementEdit } = await import("./access-management-edit.js");
+      await accessManagementEdit("acc1", { permissions: GET_DATA, targets: TARGETS, tagkey: [], tagvalue: [] } as never);
+
+      expect(resourcesInstance.accessManagement.info).not.toHaveBeenCalled();
+      expect(infoMSGMock).toHaveBeenCalledWith(GET_DATA_WARNING);
+    });
   });
 
   test("--activate sets active true", async () => {

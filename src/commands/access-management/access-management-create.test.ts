@@ -5,6 +5,7 @@ import { makeEnvironmentConfig } from "../../test-utils/mock-config.js";
 import { makeAccount } from "../../test-utils/mock-sdk.js";
 
 const getEnvironmentConfigMock = vi.fn();
+const infoMSGMock = vi.fn();
 const errorHandlerMock = vi.fn((str: unknown) => {
   throw new Error(String(str));
 });
@@ -52,7 +53,7 @@ vi.mock("../../lib/messages.js", () => ({
   errorHandlerJSON: errorHandlerJSONMock,
   requireOrFail: requireOrFailMock,
   successMSG: vi.fn(),
-  infoMSG: vi.fn(),
+  infoMSG: infoMSGMock,
 }));
 
 const PERMISSIONS = JSON.stringify([{ effect: "allow", action: ["access"], resource: ["device"] }]);
@@ -65,6 +66,7 @@ describe("accessManagementCreate", () => {
     resourcesInstance = makeAccount();
     getEnvironmentConfigMock.mockReset().mockReturnValue(makeEnvironmentConfig());
     errorHandlerMock.mockClear();
+    infoMSGMock.mockClear();
     errorHandlerJSONMock.mockClear();
     requireOrFailMock.mockClear();
     // Probed: create resolves `{ am_id }`, not `{ id }`.
@@ -132,6 +134,34 @@ describe("accessManagementCreate", () => {
     const parsed = JSON.parse(String(stdoutSpy.mock.calls[0][0]));
     expect(parsed.permissions_count).toBe(1);
     expect(parsed.targets_count).toBe(1);
+  });
+
+  describe("get_data for Run users", () => {
+    const GET_DATA = JSON.stringify([{ effect: "allow", action: ["access", "get_data"], resource: ["device"] }]);
+    const GET_DATA_WARNING = "get_data has no effect for Run users: access on a device already lets them read its data.";
+
+    test("warns when get_data targets a Run user, and still creates", async () => {
+      const { accessManagementCreate } = await import("./access-management-create.js");
+      await accessManagementCreate("P", { permissions: GET_DATA, targets: '[["run_user","id","usr1"]]', tagkey: [], tagvalue: [] } as never);
+
+      expect(infoMSGMock).toHaveBeenCalledWith(GET_DATA_WARNING);
+      expect(resourcesInstance.accessManagement.create).toHaveBeenCalled();
+    });
+
+    test("stays silent for an analysis target", async () => {
+      const { accessManagementCreate } = await import("./access-management-create.js");
+      await accessManagementCreate("P", { permissions: GET_DATA, targets: TARGETS, tagkey: [], tagvalue: [] } as never);
+
+      expect(infoMSGMock).not.toHaveBeenCalledWith(GET_DATA_WARNING);
+    });
+
+    test("stays silent for a deny on get_data", async () => {
+      const deny = JSON.stringify([{ effect: "deny", action: ["get_data"], resource: ["device"] }]);
+      const { accessManagementCreate } = await import("./access-management-create.js");
+      await accessManagementCreate("P", { permissions: deny, targets: '[["run_user","id","usr1"]]', tagkey: [], tagvalue: [] } as never);
+
+      expect(infoMSGMock).not.toHaveBeenCalledWith(GET_DATA_WARNING);
+    });
   });
 
   /** Probed: a create without permissions fails `{'permissions':[{'message':'Required'}]}`. */

@@ -21,6 +21,8 @@ import {
   parseMaxData,
   parseParams,
   type WidgetFlagOptions,
+  applySourceQty,
+  warnSourcesWithoutQty,
 } from "./widget-payload.js";
 import { checkPlacement, placeWidget, resolveTab } from "./widget-placement.js";
 import { applyEntitySources, applyFilterGroups, type ResourceEntry } from "./widget-resource.js";
@@ -60,6 +62,8 @@ function buildWidgetBody(options: IOptions): (label: string) => WidgetInfo {
   const entitySources = parseEntitySources(options);
   const derived = filters ? applyFilterGroups({ resourceOptions: undefined, resource: undefined }, filters) : undefined;
   const resource = entitySources ? applyEntitySources(derived?.resource, entitySources) : derived?.resource;
+  warnSourcesWithoutQty(data, maxData);
+  const sources = data && maxData ? applySourceQty(data, maxData, false) : data;
 
   return (label) =>
     ({
@@ -73,7 +77,7 @@ function buildWidgetBody(options: IOptions): (label: string) => WidgetInfo {
         ...(background ? { theme: applyBackground(undefined, background) } : {}),
         ...(derived ? { resource_options: derived.resourceOptions } : {}),
       },
-      ...(data ? { data } : {}),
+      ...(sources ? { data: sources } : {}),
       ...(resource ? { resource } : {}),
       ...(options.analysis ? { analysis_run: options.analysis } : {}),
     }) as WidgetInfo;

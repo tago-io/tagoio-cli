@@ -59,7 +59,7 @@ describe("runSidebarLayout", () => {
     const { runSidebarLayout } = await import("./run-sidebar-layout.js");
     await runSidebarLayout(undefined, {});
 
-    expect(infoMSGMock).toHaveBeenCalledWith("Sidebar: List layout; users can hide buttons.");
+    expect(infoMSGMock).toHaveBeenCalledWith("Sidebar: List layout; users can hide buttons; the Dashboards list has no search and the default title.");
     expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
   });
 
@@ -68,7 +68,13 @@ describe("runSidebarLayout", () => {
     const { runSidebarLayout } = await import("./run-sidebar-layout.js");
     await runSidebarLayout(undefined, { json: true });
 
-    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({ button_style: "grid", allow_hide: false, updated: false });
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({
+      button_style: "grid",
+      allow_hide: false,
+      dashboard_search: false,
+      dashboard_label: null,
+      updated: false,
+    });
   });
 
   /** Probed: PUT /run replaces theme as a whole, so a save without the other keys would reset them. */
@@ -79,7 +85,9 @@ describe("runSidebarLayout", () => {
     expect(resourcesInstance.run.edit).toHaveBeenCalledWith({
       theme: { ...OTHER_THEME, sidebar_layout: { button_style: "grid", allow_hide: false } },
     });
-    expect(successMSGMock).toHaveBeenCalledWith("Sidebar set to Grid layout; users cannot hide buttons.");
+    expect(successMSGMock).toHaveBeenCalledWith(
+      "Sidebar set to Grid layout; users cannot hide buttons; the Dashboards list has no search and the default title.",
+    );
   });
 
   test("only the passed setting changes; the other stays as stored", async () => {
@@ -88,7 +96,13 @@ describe("runSidebarLayout", () => {
 
     const [patch] = resourcesInstance.run.edit.mock.calls[0];
     expect(patch.theme.sidebar_layout).toEqual({ button_style: "list", allow_hide: false });
-    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({ button_style: "list", allow_hide: false, updated: true });
+    expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toEqual({
+      button_style: "list",
+      allow_hide: false,
+      dashboard_search: false,
+      dashboard_label: null,
+      updated: true,
+    });
   });
 
   test("asking for the layout already in place saves nothing", async () => {
@@ -96,7 +110,9 @@ describe("runSidebarLayout", () => {
     await runSidebarLayout("list", { allowHide: true });
 
     expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
-    expect(infoMSGMock).toHaveBeenCalledWith("Sidebar: List layout; users can hide buttons. No changes made.");
+    expect(infoMSGMock).toHaveBeenCalledWith(
+      "Sidebar: List layout; users can hide buttons; the Dashboards list has no search and the default title. No changes made.",
+    );
   });
 
   /** The default is a guess, so an explicit request must not be skipped as "already in place". */
@@ -128,7 +144,7 @@ describe("runSidebarLayout", () => {
     resourcesInstance.run.info.mockResolvedValue({ theme: { sidebar_layout: { button_style: "tiles" } } });
     const { runSidebarLayout } = await import("./run-sidebar-layout.js");
     await runSidebarLayout(undefined, {});
-    expect(infoMSGMock).toHaveBeenCalledWith('Sidebar: "tiles" layout; users cannot hide buttons.');
+    expect(infoMSGMock).toHaveBeenCalledWith('Sidebar: "tiles" layout; users cannot hide buttons; the Dashboards list has no search and the default title.');
 
     await runSidebarLayout("List", {});
     expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ theme: { sidebar_layout: { button_style: "list" } } });
@@ -146,5 +162,54 @@ describe("runSidebarLayout", () => {
     const { runSidebarLayout } = await import("./run-sidebar-layout.js");
 
     await expect(runSidebarLayout("grid", { json: true })).rejects.toThrow(/^json:edit_failed:.*boom/);
+  });
+
+  describe("Dashboards list", () => {
+    test("--no-dashboard-search and a label save only dashboard_list, keeping its other keys", async () => {
+      resourcesInstance.run.info.mockResolvedValue({ theme: OTHER_THEME, dashboard_list: { enable_search: true, label: null, extra: 1 } });
+      const { runSidebarLayout } = await import("./run-sidebar-layout.js");
+      await runSidebarLayout(undefined, { dashboardSearch: false, dashboardLabel: "Sites", json: true });
+
+      expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ dashboard_list: { enable_search: false, label: "Sites", extra: 1 } });
+      expect(JSON.parse(String(stdoutSpy.mock.calls[0][0]))).toMatchObject({ dashboard_search: false, dashboard_label: "Sites", updated: true });
+    });
+
+    test("an empty label stores null, which TagoRUN shows as Dashboards", async () => {
+      resourcesInstance.run.info.mockResolvedValue({ theme: OTHER_THEME, dashboard_list: { enable_search: false, label: "Sites" } });
+      const { runSidebarLayout } = await import("./run-sidebar-layout.js");
+      await runSidebarLayout(undefined, { dashboardLabel: "" });
+
+      expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ dashboard_list: { enable_search: false, label: null } });
+      expect(successMSGMock).toHaveBeenCalledWith(expect.stringContaining("the Dashboards list has no search and the default title"));
+    });
+
+    test("a profile that never saved the list (null) gets one with only the passed key", async () => {
+      resourcesInstance.run.info.mockResolvedValue({ theme: OTHER_THEME, dashboard_list: null });
+      const { runSidebarLayout } = await import("./run-sidebar-layout.js");
+      await runSidebarLayout(undefined, { dashboardSearch: true });
+
+      expect(resourcesInstance.run.edit).toHaveBeenCalledWith({ dashboard_list: { enable_search: true } });
+    });
+
+    test("a layout and a list change go in one save", async () => {
+      resourcesInstance.run.info.mockResolvedValue({ theme: OTHER_THEME, dashboard_list: null });
+      const { runSidebarLayout } = await import("./run-sidebar-layout.js");
+      await runSidebarLayout("list", { dashboardSearch: true });
+
+      expect(resourcesInstance.run.edit).toHaveBeenCalledTimes(1);
+      expect(resourcesInstance.run.edit).toHaveBeenCalledWith({
+        theme: { ...OTHER_THEME, sidebar_layout: { button_style: "list" } },
+        dashboard_list: { enable_search: true },
+      });
+    });
+
+    test("asking for the stored list settings saves nothing", async () => {
+      resourcesInstance.run.info.mockResolvedValue({ theme: OTHER_THEME, dashboard_list: { enable_search: true, label: "Sites" } });
+      const { runSidebarLayout } = await import("./run-sidebar-layout.js");
+      await runSidebarLayout(undefined, { dashboardSearch: true, dashboardLabel: "Sites" });
+
+      expect(resourcesInstance.run.edit).not.toHaveBeenCalled();
+      expect(infoMSGMock).toHaveBeenCalledWith(expect.stringContaining('search and the title "Sites". No changes made.'));
+    });
   });
 });

@@ -14,6 +14,8 @@ import {
   parseMaxData,
   parseParams,
   type WidgetFlagOptions,
+  applySourceQty,
+  warnSourcesWithoutQty,
 } from "./widget-payload.js";
 import { applyEntitySources, applyFilterGroups, type ResourceEntry, type ResourceOptions } from "./widget-resource.js";
 
@@ -57,8 +59,9 @@ function buildPatch(current: WidgetInfo, parsed: ParsedEdit, options: IOptions):
   if (options.label !== undefined) {
     patch.label = options.label;
   }
-  if (parsed.data) {
-    patch.data = parsed.data;
+  const sources = sourcesForPatch(current, parsed);
+  if (sources) {
+    patch.data = sources;
   }
 
   const display = { ...(current.display ?? {}) } as Record<string, unknown>;
@@ -101,6 +104,15 @@ function buildPatch(current: WidgetInfo, parsed: ParsedEdit, options: IOptions):
   return patch as Partial<WidgetInfo>;
 }
 
+/** The data sources to send, with --max-data as each source's qty (see applySourceQty). */
+function sourcesForPatch(current: WidgetInfo, parsed: ParsedEdit): unknown[] | undefined {
+  if (parsed.data) {
+    return parsed.maxData ? applySourceQty(parsed.data, parsed.maxData, false) : parsed.data;
+  }
+  const stored = (current.data ?? []) as unknown[];
+  return parsed.maxData && stored.length > 0 ? applySourceQty(stored, parsed.maxData, true) : undefined;
+}
+
 function hasChange(parsed: ParsedEdit, options: IOptions): boolean {
   return (
     options.label !== undefined ||
@@ -131,6 +143,7 @@ async function widgetEdit(widgetArg: string | undefined, options: IOptions) {
     filters: parseFilters(options),
     entitySources: parseEntitySources(options),
   };
+  warnSourcesWithoutQty(parsed.data, parsed.maxData);
   if (!hasChange(parsed, options)) {
     failWith(
       "Nothing to update — pass --label, --param, --data, --max-data, --frame-settings, --background, a filter flag, --entity-source, or --analysis.",
